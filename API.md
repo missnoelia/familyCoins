@@ -13,12 +13,15 @@ comunicación con el Frontend se hace mediante una API REST que devuelve siempre
 JSON.
 
 Alcance implementado: **sprints 1 a 6** y las ampliaciones posteriores de
-recuerdos, logros y dos plantas por pareja. Incluye saldos, estadísticas por
-periodo, administración de usuarios y parejas, cambio de contraseña, un endpoint
-de salud, la racha compartida de pareja, una planta por cada miembro que crece
-con la racha, la tienda de pareja con tareas confirmadas, los bonos automáticos
-por cumpleaños y aniversario, los recuerdos compartidos y los logros calculados
-con datos reales. Los endpoints de administración requieren rol `superadmin`.
+recuerdos, logros, dos plantas por pareja, racha individual y tienda del jardín.
+Incluye saldos, estadísticas por periodo, administración de usuarios y parejas,
+cambio de contraseña, un endpoint de salud, la racha compartida de pareja y la
+racha individual de cada miembro, una planta por persona que crece con sus
+cuidados, la tienda del jardín con inventario compartido, la tienda de pareja con
+tareas confirmadas, los bonos automáticos por cumpleaños y aniversario con título,
+los recuerdos compartidos, los logros calculados con datos reales, un panel
+agregado para el frontend y un endpoint de movimientos estilo demo. Los endpoints
+de administración requieren rol `superadmin`.
 
 ## 2. Configuración general
 
@@ -27,8 +30,9 @@ con datos reales. Los endpoints de administración requieren rol `superadmin`.
 - **Métodos:** `GET` para consultas y `POST` para altas, modificaciones y bajas.
 - **Autenticación:** sesiones PHP.
 - **Base de datos:** MySQL/MariaDB, mediante PDO (`pdo_mysql`).
-- **Moneda única:** las compras de la tienda, las tareas, el cambio de planta y
-  los bonos usan las mismas **coins** del saldo. No hay puntos separados.
+- **Moneda única:** las compras de la tienda, las tareas, las compras del jardín
+  y los bonos usan las mismas **coins** del saldo. No hay puntos separados.
+  Cambiar de planta es gratis.
 - **Zona horaria:** las fechas se envían y se devuelven como `YYYY-MM-DD`. La
   racha, la planta y los bonos usan `Europe/Madrid` por defecto, configurable
   con `STREAK_TIMEZONE`.
@@ -177,9 +181,10 @@ Cierra la sesión actual. No requiere estar autenticado.
 ### GET `/api/check_login.php`
 
 Indica si hay sesión activa, si el usuario tiene pareja, el estado de la racha
-compartida, las dos plantas de la pareja y los bonos entregados en esta llamada.
-Con sesión y pareja, esta llamada registra automáticamente la entrada del día en
-la racha y procesa los bonos de cumpleaños y aniversario.
+compartida e individual, las dos plantas de la pareja y los bonos entregados en
+esta llamada. Con sesión y pareja, esta llamada **no** registra la entrada del
+día: el frontend debe llamar a `POST /api/streak_checkin.php` cuando la persona
+cuide su planta. Sí procesa los bonos de cumpleaños y aniversario.
 
 **Respuesta sin sesión (200):**
 
@@ -228,7 +233,8 @@ la racha y procesa los bonos de cumpleaños y aniversario.
             "id": 1,
             "usuario_1_id": 1,
             "usuario_2_id": 2,
-            "fecha_aniversario": "2025-02-14"
+            "fecha_aniversario": "2025-02-14",
+            "titulo_aniversario": "Nuestro día"
         },
         "streak": {
             "pareja_id": 1,
@@ -239,36 +245,68 @@ la racha y procesa los bonos de cumpleaños y aniversario.
             "completado_hoy": true,
             "yo_he_entrado": true,
             "pareja_ha_entrado": true,
-            "registrada": false,
-            "completado_ahora": false
+            "miembros": [
+                {
+                    "usuario_id": 1,
+                    "nombre": "Daria",
+                    "racha_actual": 4,
+                    "racha_maxima": 9,
+                    "ultimo_cuidado": "2026-11-24",
+                    "cuido_hoy": true,
+                    "total_cuidados": 12
+                },
+                {
+                    "usuario_id": 2,
+                    "nombre": "Alex",
+                    "racha_actual": 2,
+                    "racha_maxima": 6,
+                    "ultimo_cuidado": "2026-11-24",
+                    "cuido_hoy": true,
+                    "total_cuidados": 8
+                }
+            ],
+            "mi_racha_actual": 4,
+            "mi_racha_maxima": 9,
+            "mi_ultimo_cuidado": "2026-11-24",
+            "cuido_hoy": true
         },
         "planta": {
             "pareja_id": 1,
             "fecha": "2026-11-24",
             "catalogo": [
-                { "id": "monstera", "nombre": "Monstera", "descripcion": "Hojas grandes y exuberantes para una pareja que crece junta." }
+                {
+                    "clave": "tulip",
+                    "tipo": "planta",
+                    "nombre": "Tulipán",
+                    "descripcion": "Alegre y delicado",
+                    "emoji": "🌷",
+                    "precio": 0,
+                    "activo": true
+                }
             ],
             "etapas": [
                 { "id": "semilla", "nombre": "Semilla" }
             ],
             "umbrales": [3, 4, 7, 16],
-            "coste_cambio": 20,
-            "planta": null
+            "coste_cambio": 0,
+            "planta": null,
+            "mi_planta": null,
+            "plantas": []
         },
         "bonos": []
     }
 }
 ```
 
-Los arrays `catalogo` y `etapas` del ejemplo están abreviados; su contenido
-completo se documenta en la sección de las plantas de la pareja. El objeto
-`planta` de `check_login.php` es el mismo estado que devuelve `planta.php`, con
-`mi_planta` y el array `plantas` para los dos miembros.
+Los arrays `catalogo`, `etapas` y `plantas` del ejemplo están abreviados; su
+contenido completo se documenta en las secciones de racha, plantas y jardín. El
+objeto `planta` de `check_login.php` es el mismo estado que devuelve
+`planta.php`, con `mi_planta` y el array `plantas` para los dos miembros.
 
 Si la cuenta fue dada de baja mientras la sesión estaba abierta, se cierra la
 sesión y se devuelve `logged: false`. Si el usuario no tiene pareja, `streak`,
-`pareja_info` y `planta` son `null`, `bonos` está vacío y no se registra ninguna
-entrada.
+`pareja_info` y `planta` son `null`, `bonos` está vacío y no se registra ningún
+cuidado.
 
 `bonos` contiene solo los bonos creados en esta llamada concreta. En llamadas
 posteriores del mismo año el array vuelve a estar vacío, aunque los eventos ya
@@ -349,7 +387,8 @@ Devuelve la pareja del usuario autenticado.
             "id": 1,
             "usuario_1_id": 1,
             "usuario_2_id": 2,
-            "fecha_aniversario": "2025-02-14"
+            "fecha_aniversario": "2025-02-14",
+            "titulo_aniversario": "Nuestro día"
         }
     }
 }
@@ -357,32 +396,37 @@ Devuelve la pareja del usuario autenticado.
 
 Si no tiene pareja, `pareja` y `pareja_info` son `null`.
 
-## 6. Racha de pareja
+## 6. Racha de pareja y racha individual
 
-La racha es un contador compartido por la pareja. Cada miembro registra su
-entrada diaria y el día solo cuenta cuando **los dos** han entrado ese mismo
-día. Repetir la entrada el mismo día no duplica nada.
+Cada persona tiene su **racha individual**, que cuenta los días consecutivos en
+los que ha cuidado su planta. La **racha compartida** solo avanza cuando **los
+dos** han cuidado el mismo día y alimenta el logro `together`. Repetir el
+cuidado el mismo día no duplica nada.
 
 - El día se calcula en el backend con la zona horaria `Europe/Madrid`
   (configurable con la variable de entorno `STREAK_TIMEZONE`), nunca con la
   fecha del navegador.
+- La racha individual de cada miembro se calcula a partir de sus check-ins.
+  Sigue viva si el último cuidado fue hoy o ayer.
 - Al completar el día, si el día anterior también se había completado, la racha
-  sube una unidad.
-- Si se salta uno o más días, al completar el nuevo día la racha vuelve a `1`.
-- `racha_maxima` guarda el mejor valor histórico de la pareja.
-- Completar un día también suma un día de crecimiento a las dos plantas de la
-  pareja (ver sección 8). Consultar la racha aplica antes cualquier rotura o
-  reinicio pendiente de las plantas.
+  compartida sube una unidad.
+- Si se salta uno o más días, al completar el nuevo día la racha compartida
+  vuelve a `1`.
+- `racha_maxima` guarda el mejor valor histórico de la racha compartida; cada
+  miembro tiene además su `racha_maxima` individual.
+- Cada cuidado suma un día de crecimiento **solo a la planta de quien cuida**
+  (ver sección 8). Consultar la racha aplica antes cualquier rotura o reinicio
+  pendiente de las plantas.
 - Si el último día completo no es hoy ni ayer, la consulta devuelve
   `racha_actual: 0` aunque todavía no se haya completado un día nuevo.
 - Requiere tener pareja: si no la hay, se devuelve `403`.
-- Abrir la app a través de `check_login.php` registra automáticamente la
-  entrada del día; `POST /api/streak_checkin.php` permite forzarla
-  explícitamente.
+- `check_login.php` no registra cuidados ni modifica la racha o las plantas. El
+  cuidado se registra explícitamente con `POST /api/streak_checkin.php`.
 
 ### GET `/api/streak.php`
 
-Devuelve el estado de la racha para el usuario autenticado.
+Devuelve el estado de la racha compartida y de las rachas individuales para el
+usuario autenticado.
 
 ```json
 {
@@ -395,22 +439,67 @@ Devuelve el estado de la racha para el usuario autenticado.
         "fecha": "2026-11-24",
         "completado_hoy": false,
         "yo_he_entrado": true,
-        "pareja_ha_entrado": false
+        "pareja_ha_entrado": false,
+        "miembros": [
+            {
+                "usuario_id": 1,
+                "nombre": "Daria",
+                "racha_actual": 4,
+                "racha_maxima": 9,
+                "ultimo_cuidado": "2026-11-24",
+                "cuido_hoy": true,
+                "total_cuidados": 12
+            }
+        ],
+        "mi_racha_actual": 4,
+        "mi_racha_maxima": 9,
+        "mi_ultimo_cuidado": "2026-11-24",
+        "cuido_hoy": true
+    }
+}
+```
+
+### GET `/api/cuidados.php`
+
+Devuelve solo el estado de cuidado de los dos miembros, sin la racha compartida.
+Útil para pintar el jardín sin cargar el resto de la racha.
+
+```json
+{
+    "success": true,
+    "data": {
+        "pareja_id": 1,
+        "fecha": "2026-11-24",
+        "miembros": [
+            {
+                "usuario_id": 1,
+                "nombre": "Daria",
+                "racha_actual": 4,
+                "racha_maxima": 9,
+                "ultimo_cuidado": "2026-11-24",
+                "cuido_hoy": true,
+                "total_cuidados": 12
+            }
+        ],
+        "mi_racha_actual": 4,
+        "mi_racha_maxima": 9,
+        "mi_ultimo_cuidado": "2026-11-24",
+        "cuido_hoy": true
     }
 }
 ```
 
 ### POST `/api/streak_checkin.php`
 
-Registra la entrada de hoy del usuario autenticado. Es idempotente: si ya había
-entrado hoy, no se crea otro registro. No necesita cuerpo. La respuesta incluye
-`registrada` (si esta llamada creó la entrada) y `completado_ahora` (si esta
-llamada completó el día y sumó la racha).
+Registra el cuidado de hoy del usuario autenticado. Es idempotente: si ya había
+cuidado hoy, no se crea otro registro. No necesita cuerpo. La respuesta incluye
+`registrada` (si esta llamada creó el check-in), `completado_ahora` (si esta
+llamada completó el día compartido) y `cuidado_ahora` (alias de `registrada`).
 
 ```json
 {
     "success": true,
-    "message": "Entrada registrada. Falta que tu pareja entre hoy.",
+    "message": "¡Has cuidado tu planta! Tu racha individual es de 4 días. Falta que tu pareja cuide la suya.",
     "data": {
         "pareja_id": 1,
         "racha_actual": 0,
@@ -420,8 +509,14 @@ llamada completó el día y sumó la racha).
         "completado_hoy": false,
         "yo_he_entrado": true,
         "pareja_ha_entrado": false,
+        "miembros": [],
+        "mi_racha_actual": 4,
+        "mi_racha_maxima": 4,
+        "mi_ultimo_cuidado": "2026-11-24",
+        "cuido_hoy": true,
         "registrada": true,
-        "completado_ahora": false
+        "completado_ahora": false,
+        "cuidado_ahora": true
     }
 }
 ```
@@ -464,7 +559,8 @@ públicos de su pareja (`pareja`, o `null`) y la fila de la relación
             "id": 1,
             "usuario_1_id": 1,
             "usuario_2_id": 2,
-            "fecha_aniversario": "2025-02-14"
+            "fecha_aniversario": "2025-02-14",
+            "titulo_aniversario": "Nuestro día"
         }
     }
 }
@@ -487,38 +583,48 @@ no pareja.
 
 ### POST `/api/pareja_aniversario.php`
 
-Actualiza la fecha de aniversario de la pareja. Requiere sesión y pareja.
+Actualiza la fecha y, opcionalmente, el título del aniversario de la pareja.
+Requiere sesión y pareja.
 
 ```json
 {
-    "fecha_aniversario": "2025-02-14"
+    "fecha_aniversario": "2025-02-14",
+    "titulo": "Nuestro día"
 }
 ```
 
 - La fecha debe ser real y estar en formato `YYYY-MM-DD`.
-- Enviar `null` o una cadena vacía borra la fecha.
-- Devuelve `id`, `usuario_1_id`, `usuario_2_id` y `fecha_aniversario` en `data`.
+- Enviar `fecha_aniversario` como `null` o cadena vacía borra la fecha.
+- `titulo` es opcional, máximo 100 caracteres. Si se envía vacío o `null` se
+  borra el título. Si no se envía, el título actual se conserva.
+- Devuelve `id`, `usuario_1_id`, `usuario_2_id`, `fecha_aniversario` y
+  `titulo_aniversario` en `data`.
 - Al vincular una pareja o crearla desde administración, la fecha se inicializa
-  con el día de la vinculación.
+  con el día de la vinculación y el título queda vacío.
 
-## 8. Plantas de la pareja
+## 8. Plantas, jardín e inventario
 
 Cada pareja tiene **dos plantas, una por cada miembro**. Cada persona elige y
-cambia su propia especie. Las dos plantas crecen a la vez cuando la pareja
-completa un día de racha y se degradan cuando la racha se rompe.
+cambia su propia especie. Cada planta crece con los cuidados de su dueño y se
+degrada si esa persona deja de cuidarla. Las plantas de pago deben comprarse
+antes en la tienda del jardín; el inventario es compartido por la pareja.
 
 ### Catálogo y etapas
 
-El catálogo es fijo y tiene seis especies:
+El catálogo se lee de `jardin_items` (`tipo = 'planta'`) y tiene nueve especies.
+Si la tabla estuviera vacía, el modelo usa `Plant::CATALOGO` como respaldo.
 
-| `id` | Nombre |
-|---|---|
-| `monstera` | Monstera |
-| `cactus` | Cactus |
-| `helecho` | Helecho |
-| `girasol` | Girasol |
-| `cerezo` | Cerezo |
-| `suculenta` | Suculenta |
+| `clave` | Nombre | Precio | Disponible |
+|---|---|---|---|
+| `tulip` | Tulipán | 0 | Gratis |
+| `monstera` | Monstera | 0 | Gratis |
+| `seedling` | Brote | 0 | Gratis |
+| `sunflower` | Girasol | 35 | Compra |
+| `cactus` | Cactus | 25 | Compra |
+| `rose` | Rosal | 45 | Compra |
+| `cherry` | Cerezo | 60 | Compra |
+| `helecho` | Helecho | 30 | Compra |
+| `suculenta` | Suculenta | 20 | Compra |
 
 Hay cinco etapas. Cada etapa necesita estos días de crecimiento para pasar a la
 siguiente:
@@ -533,23 +639,24 @@ siguiente:
 
 ### Reglas de crecimiento
 
-- Cada día de racha completado suma **un día de crecimiento** a **cada una** de
-  las dos plantas.
+- Cada cuidado individual suma **un día de crecimiento** a la planta de quien
+  cuida. La planta de la pareja no crece con el cuidado del otro.
 - Cada planta avanza por su cuenta: conserva su especie, su etapa y su progreso.
   Al llegar al umbral de la etapa actual, la planta sube de etapa y el progreso
   continúa con el sobrante.
 - En floración (etapa 4) el progreso se queda a cero y esa planta ya no crece más.
-- Si pasan **2 o más días** sin completar la racha, cada planta pierde exactamente
-  **una etapa** y su progreso vuelve a cero. La pérdida se aplica una sola vez
-  por cada último día completo.
-- Si pasan **4 o más días** sin completar la racha, cada planta vuelve a semilla y
-  el progreso se pone a cero, pero se conserva `etapa_maxima` como histórico.
-  El reinicio tiene prioridad sobre la pérdida de una etapa.
-- La primera planta de cada miembro es gratuita. Cambiar la propia planta cuesta
-  **20 coins**, se paga con el saldo de esa persona y conserva su etapa y su
-  progreso.
-- El cambio de planta crea un evento `resta` de origen `planta`, por lo que
-  aparece en el historial y en las estadísticas.
+- Si pasan **2 o más días** sin que su dueño cuide la planta, esa planta pierde
+  exactamente **una etapa** y su progreso vuelve a cero. La pérdida se aplica una
+  sola vez por cada último cuidado.
+- Si pasan **4 o más días** sin que su dueño cuide la planta, esa planta vuelve a
+  semilla y el progreso se pone a cero, pero se conserva `etapa_maxima` como
+  histórico. El reinicio tiene prioridad sobre la pérdida de una etapa.
+- Las plantas gratuitas están disponibles desde el principio. Las de pago deben
+  comprarse antes en la tienda del jardín; la compra queda en el inventario
+  compartido y cualquiera de los dos miembros puede usarla.
+- Cambiar de planta es **gratis** y conserva la etapa y el progreso de esa
+  persona. Elegir una planta de pago sin tenerla en el inventario devuelve `409`.
+- El cambio de planta **no** genera ningún evento ni movimiento de coins.
 
 ### GET `/api/planta.php`
 
@@ -558,7 +665,7 @@ dos plantas de la pareja. `mi_planta` es la planta del usuario autenticado y
 `plantas` incluye a los dos miembros con `usuario_id`, `nombre_usuario`,
 `es_mia` y `planta`. Si un miembro todavía no ha elegido planta, su `planta` es
 `null`. El campo `planta` se mantiene como alias de `mi_planta` para no romper a
-los clientes anteriores.
+los clientes anteriores. `coste_cambio` es siempre `0`.
 
 ```json
 {
@@ -568,16 +675,20 @@ los clientes anteriores.
         "fecha": "2026-11-25",
         "catalogo": [
             {
-                "id": "monstera",
-                "nombre": "Monstera",
-                "descripcion": "Hojas grandes y exuberantes para una pareja que crece junta."
+                "clave": "tulip",
+                "tipo": "planta",
+                "nombre": "Tulipán",
+                "descripcion": "Alegre y delicado",
+                "emoji": "🌷",
+                "precio": 0,
+                "activo": true
             }
         ],
         "etapas": [
             { "id": "semilla", "nombre": "Semilla" }
         ],
         "umbrales": [3, 4, 7, 16],
-        "coste_cambio": 20,
+        "coste_cambio": 0,
         "planta": {
             "planta_id": "monstera",
             "nombre": "Monstera",
@@ -599,8 +710,11 @@ los clientes anteriores.
                 "es_mia": true,
                 "planta": {
                     "planta_id": "monstera",
+                    "clave": "monstera",
                     "nombre": "Monstera",
-                    "descripcion": "Hojas grandes y exuberantes para una pareja que crece junta.",
+                    "descripcion": "Verde y resistente",
+                    "emoji": "🪴",
+                    "precio": 0,
                     "etapa": 2,
                     "etapa_id": "joven",
                     "etapa_nombre": "Joven",
@@ -644,11 +758,106 @@ Elige la primera planta del usuario autenticado o cambia la suya.
 - `planta_id` debe existir en el catálogo; si no, `400`.
 - La primera elección de cada miembro es gratuita y empieza en semilla.
 - Elegir la misma planta no tiene coste ni modifica el progreso.
-- Cambiar de planta cuesta 20 coins y se descuenta del saldo del usuario que
-  hace el cambio. Si no hay saldo suficiente: `409`.
-- El cambio conserva la etapa y el progreso de esa persona.
-- La respuesta incluye el estado completo en `data` y el coste aplicado en
-  `coste` (`0` o `20`).
+- Cambiar de planta es gratis y conserva la etapa y el progreso de esa persona.
+- Una planta de pago solo se puede elegir si la pareja la tiene en el inventario;
+  si no, `409`.
+- La respuesta incluye el estado completo en `data` y `coste` (siempre `0`).
+
+### GET `/api/jardin.php`
+
+Requiere sesión y pareja. Devuelve el catálogo del jardín (plantas y adornos),
+el inventario compartido, la lista de claves compradas y el saldo del usuario.
+
+Además de las nueve plantas, el catálogo incluye cuatro adornos de pago:
+
+| `clave` | Nombre | Precio |
+|---|---|---|
+| `flower-pot` | Maceta bonita | 20 |
+| `butterfly` | Mariposa | 15 |
+| `rainbow` | Arcoíris | 30 |
+| `fountain` | Fuente | 50 |
+
+```json
+{
+    "success": true,
+    "data": {
+        "pareja_id": 1,
+        "catalogo": [
+            {
+                "clave": "butterfly",
+                "tipo": "decoracion",
+                "nombre": "Mariposa",
+                "descripcion": "Una visitante para vuestro jardín",
+                "emoji": "🦋",
+                "precio": 15,
+                "activo": true,
+                "comprado": false,
+                "comprable": true
+            }
+        ],
+        "inventario": [
+            {
+                "id": 1,
+                "pareja_id": 1,
+                "item_clave": "cactus",
+                "comprado_por_id": 1,
+                "evento_id": 12,
+                "created_at": "2026-11-25 10:00:00",
+                "tipo": "planta",
+                "nombre": "Cactus",
+                "descripcion": "Pequeño pero fuerte",
+                "emoji": "🌵",
+                "precio": 25,
+                "comprado_por_nombre": "Daria"
+            }
+        ],
+        "comprados": ["cactus"],
+        "saldo": 275
+    }
+}
+```
+
+- `comprado` indica si la pareja ya tiene ese artículo.
+- `comprable` es `true` cuando el precio es mayor que cero.
+- Los artículos gratuitos aparecen en el catálogo pero no se compran.
+
+### POST `/api/jardin_comprar.php`
+
+Compra un artículo del jardín para el inventario compartido. Solo paga el
+usuario que compra.
+
+```json
+{
+    "clave": "butterfly"
+}
+```
+
+- Acepta `clave` (también `item_clave`, `item_id` o `item`).
+- El artículo debe existir y estar activo; si no, `404`.
+- Los artículos gratuitos no se compran (`400`).
+- Cada artículo se compra una sola vez por pareja; repetir devuelve `409`.
+- Si el saldo del comprador no llega al precio: `409`.
+- La compra crea un evento `resta` de origen `jardin` y descuenta las coins al
+  comprador. El artículo queda disponible para los dos miembros.
+- Devuelve `201` con el estado actualizado del jardín en `data`, el `item`
+  comprado y el `saldo` resultante.
+
+### GET `/api/inventario.php`
+
+Requiere sesión y pareja. Devuelve solo el inventario compartido y las claves
+compradas.
+
+```json
+{
+    "success": true,
+    "data": {
+        "pareja_id": 1,
+        "inventario": [],
+        "comprados": [],
+        "total": 0
+    }
+}
+```
 
 ## 9. Tienda y tareas
 
@@ -979,7 +1188,10 @@ Devuelve los eventos del usuario y de su pareja. Admite estos parámetros GET:
 | `orden` | `fecha`, `coste`, `persona`, `usuario`, `nombre` o `id` |
 | `dir` | `asc` o `desc` |
 
-La ordenación por defecto es `fecha DESC` y, en caso de empate, `id DESC`.
+La ordenación por defecto es `fecha DESC` y, en caso de empate, `id DESC`. El
+listado admite paginación con `pagina` (por defecto 1) y `limite` (por defecto 50,
+máximo 200). La respuesta incluye `meta.total` con el total de eventos que
+cumplen los filtros, además de `pagina`, `limite` y `paginas`.
 
 Cada evento incluye además `usuario_nombre` y `registrado_por_nombre`.
 
@@ -991,7 +1203,8 @@ El campo `origen` identifica quién generó el movimiento:
 | `tienda` | Compra de una recompensa o un permiso |
 | `tarea` | Ganancia acreditada al confirmar una tarea |
 | `bono` | Cumpleaños o aniversario |
-| `planta` | Cambio de planta |
+| `planta` | Movimiento histórico de plantas (los cambios actuales son gratis) |
+| `jardin` | Compra de una planta o un adorno del jardín |
 
 Los eventos con `origen` distinto de `manual` son movimientos del sistema y no se
 pueden modificar ni anular desde los endpoints del historial.
@@ -1050,10 +1263,12 @@ pareja: `404`.
 - Fecha real en formato `YYYY-MM-DD`.
 - Coste entero mayor que cero.
 - Efecto `resta` o `suma`.
+- Si el efecto es `resta`, el saldo del usuario destinatario debe alcanzar el
+  coste; si no, `409`. Los ingresos (`suma`) no requieren saldo.
 - Si se envía `predefinido_id`, debe existir y pertenecer al usuario autenticado.
 - `registrado_por_id` se toma siempre de la sesión.
 - El evento se crea con `origen: manual`. Los movimientos del sistema solo los
-  generan la tienda, las tareas, los bonos y la planta.
+  generan la tienda, las tareas, los bonos, las plantas y el jardín.
 
 ### POST `/api/evento_update.php`
 
@@ -1075,8 +1290,8 @@ pertenezcan a la pareja.
 ```
 
 Cambia `anulado` a `TRUE` sin borrar el registro. Si ya estaba anulado: `409`.
-Los eventos del sistema (`tienda`, `tarea`, `bono` o `planta`) no se pueden
-anular desde este endpoint: `409`.
+Los eventos del sistema (`tienda`, `tarea`, `bono`, `planta` o `jardin`) no se
+pueden anular desde este endpoint: `409`.
 
 ## 13. Recargas
 
@@ -1418,7 +1633,8 @@ datos responde o `503` si no:
 
 Requiere sesión y pareja. Lista los recuerdos de la pareja, del más reciente al
 más antiguo por `fecha` y luego por `id`. Cada recuerdo incluye el nombre de
-quien lo creó.
+quien lo creó. Admite paginación con `pagina` (por defecto 1) y `limite` (por
+defecto 50, máximo 200); `meta.total` conserva el total de recuerdos.
 
 ```json
 {
@@ -1466,14 +1682,16 @@ guardar una tabla de logros. Cada logro incluye `id`, `titulo`, `detalle`,
 | `id` | Logro | Cómo se desbloquea |
 |---|---|---|
 | `first-care` | Primer cuidado | Al menos un check-in de la pareja |
-| `week` | Una semana creciendo | `racha_maxima >= 7` |
+| `week` | Una semana creciendo | La racha individual máxima de algún miembro es `>= 7` |
 | `together` | En equipo | Al menos un día completado por los dos |
-| `month` | Un mes de constancia | `racha_maxima >= 30` |
-| `collector` | Pequeños coleccionistas | 3 artículos distintos comprados en la tienda |
+| `month` | Un mes de constancia | La racha individual máxima de algún miembro es `>= 30` |
+| `collector` | Pequeños coleccionistas | 3 artículos distintos en el inventario del jardín |
 
-Para `week` y `month` se usa `racha_maxima`, no la racha actual, para que un
-logro no vuelva a bloquearse si la racha baja. En `collector` cuentan las tareas
-en estado `pendiente` o `cumplida`; las rechazadas y canceladas no suman.
+Para `week` y `month` se usa la **racha individual máxima** de cualquiera de los
+dos miembros, no la racha compartida, para que un logro no vuelva a bloquearse si
+la racha baja. En `collector` cuentan los artículos distintos de
+`pareja_inventario`; las tareas de la tienda de pareja ya no suman para este
+logro.
 
 ```json
 {
@@ -1493,7 +1711,73 @@ en estado `pendiente` o `cumplida`; las rechazadas y canceladas no suman.
 }
 ```
 
-## 19. Seguridad y control de acceso
+## 19. Panel y movimientos
+
+### GET `/api/dashboard.php`
+
+Requiere sesión. Devuelve en una sola llamada todo lo necesario para pintar el
+panel: usuario, pareja, `pareja_info`, saldos, racha compartida e individual,
+cuidados, plantas, jardín, logros, recuerdos y bonos. Si no hay pareja, los
+bloques dependientes son `null` o `[]`. Cada bloque se calcula de forma tolerante
+a fallos: si una parte falla, se registra en el log y se devuelve `null` sin
+romper la respuesta completa.
+
+```json
+{
+    "success": true,
+    "data": {
+        "usuario": { "id": 1, "nombre": "Daria" },
+        "tiene_pareja": true,
+        "pareja": { "id": 2, "nombre": "Alex" },
+        "pareja_info": {
+            "id": 1,
+            "usuario_1_id": 1,
+            "usuario_2_id": 2,
+            "fecha_aniversario": "2025-02-14",
+            "titulo_aniversario": "Nuestro día"
+        },
+        "saldos": { "usuarios": [], "saldo_conjunto": 0 },
+        "streak": {},
+        "cuidados": {},
+        "planta": {},
+        "jardin": {},
+        "logros": [],
+        "recuerdos": [],
+        "bonos": []
+    }
+}
+```
+
+### POST `/api/movimiento_create.php`
+
+Registra un ingreso o un gasto con el formato de la demo, sin necesidad de elegir
+manualmente el titular del evento.
+
+```json
+{
+    "nombre": "Cena",
+    "fecha": "2026-11-25",
+    "importe": 20,
+    "tipo": "expense",
+    "persona": "me"
+}
+```
+
+- `nombre` (o `titulo`): obligatorio, máximo 100 caracteres.
+- `fecha`: obligatoria, fecha real `YYYY-MM-DD`.
+- `importe` (o `coste`/`amount`): entero mayor que cero.
+- `tipo` (o `type`): `income`, `ingreso` o `suma` para ingresos; `expense`,
+  `gasto` o `resta` para gastos.
+- Destinatario: `usuario_id` explícito, o `persona` (`me`/`yo`/`self` o
+  `partner`/`pareja`/`otro`). Por defecto, el propio usuario.
+- `predefinido_id` es opcional y debe pertenecer al usuario autenticado.
+- En un gasto, el saldo del destinatario debe alcanzar el importe; si no, `409`.
+- En un ingreso, el evento se guarda con la pareja del beneficiario como titular
+  para que las coins lleguen a la persona elegida.
+- Devuelve `201` con `id`, `usuario_id`, `titular_id`, `nombre`, `fecha`,
+  `coste`, `efecto`, `tipo`, `origen: manual`, `anulado` y `saldo_destino`.
+
+## 20. Seguridad y control de acceso
 
 - Contraseñas con `password_hash()` y `password_verify()`, con un máximo de 72
   bytes para bcrypt.
@@ -1525,7 +1809,7 @@ en estado `pendiente` o `cumplida`; las rechazadas y canceladas no suman.
 - Los errores de base de datos se registran en el log y no se muestran al
   cliente.
 
-## 20. Resumen de endpoints implementados
+## 21. Resumen de endpoints implementados
 
 | Funcionalidad | Método | Endpoint |
 |---|---|---|
@@ -1539,15 +1823,21 @@ en estado `pendiente` o `cumplida`; las rechazadas y canceladas no suman.
 | Vincular pareja | POST | `pareja_vincular.php` |
 | Estado de pareja | GET | `pareja_estado.php` |
 | Estado de la racha | GET | `streak.php` |
-| Registrar entrada de la racha | POST | `streak_checkin.php` |
+| Estado de cuidados | GET | `cuidados.php` |
+| Registrar cuidado individual | POST | `streak_checkin.php` |
 | Perfil y fechas | GET | `perfil.php` |
 | Actualizar cumpleaños | POST | `perfil_fecha_nacimiento.php` |
-| Actualizar aniversario | POST | `pareja_aniversario.php` |
+| Actualizar aniversario y título | POST | `pareja_aniversario.php` |
 | Estado de la planta | GET | `planta.php` |
 | Elegir o cambiar planta | POST | `planta_elegir.php` |
+| Ver la tienda del jardín | GET | `jardin.php` |
+| Comprar artículo del jardín | POST | `jardin_comprar.php` |
+| Ver inventario del jardín | GET | `inventario.php` |
 | Listar recuerdos | GET | `recuerdos_list.php` |
 | Crear recuerdo | POST | `recuerdo_create.php` |
 | Consultar logros | GET | `logros.php` |
+| Panel agregado | GET | `dashboard.php` |
+| Registrar movimiento (ingreso/gasto) | POST | `movimiento_create.php` |
 | Ver la tienda | GET | `tienda.php` |
 | Crear artículo propio | POST | `tienda_item_create.php` |
 | Modificar artículo propio | POST | `tienda_item_update.php` |
@@ -1587,7 +1877,7 @@ en estado `pendiente` o `cumplida`; las rechazadas y canceladas no suman.
 | Listar recargas (admin) | GET | `admin_recargas_list.php` |
 | Estadísticas globales (admin) | GET | `admin_stats.php` |
 
-## 21. Notas sobre `db/schema.sql`
+## 22. Notas sobre `db/schema.sql`
 
 `db/schema.sql` es el esquema canónico para MySQL/MariaDB (probado con MariaDB
 10.4 de XAMPP) y ya incluye todas las tablas de esta fase. Todas las tablas usan
@@ -1595,12 +1885,17 @@ el motor `InnoDB` y el juego de caracteres `utf8mb4` con collation
 `utf8mb4_unicode_ci`. Los identificadores son `INT AUTO_INCREMENT` y las marcas
 de tiempo son `DATETIME DEFAULT CURRENT_TIMESTAMP`.
 
-- **Racha:** `pareja_streaks` (contador por pareja) y `pareja_streak_checkins`
-  (una entrada por usuario y día), con el índice `idx_streak_checkins_fecha`.
+- **Racha:** `pareja_streaks` (contador compartido por pareja) y
+  `pareja_streak_checkins` (una entrada por usuario y día), con el índice
+  `idx_streak_checkins_fecha`.
 - **Plantas:** `pareja_plantas` (una fila por pareja y usuario, con clave
   primaria `(pareja_id, usuario_id)`, especie, etapa, progreso y marcas de
   degradación/reinicio) y `pareja_planta_cambios` (histórico de cambios con su
-  evento asociado).
+  evento asociado). Los cambios actuales son gratuitos y no crean eventos.
+- **Jardín:** `jardin_items` (catálogo de plantas y adornos con tipo, nombre,
+  emoji y precio) y `pareja_inventario` (una fila por pareja y artículo, con el
+  usuario que compró y el evento asociado), con el índice
+  `idx_pareja_inventario_pareja`.
 - **Recuerdos:** `pareja_recuerdos` (título, fecha, nota y autor) con el índice
   `idx_pareja_recuerdos_fecha` sobre `(pareja_id, fecha)`.
 - **Tienda:** `tienda_items`. Los artículos globales tienen `clave` y
@@ -1612,10 +1907,12 @@ de tiempo son `DATETIME DEFAULT CURRENT_TIMESTAMP`.
   asociado e `idx_pareja_tareas_pareja`.
 - **Bonos:** `pareja_bonos`, con la restricción única
   `(usuario_id, tipo, anio)` que garantiza la idempotencia.
-- **Fechas especiales:** `usuarios.fecha_nacimiento` y
-  `parejas.fecha_aniversario`.
+- **Fechas especiales:** `usuarios.fecha_nacimiento`, `parejas.fecha_aniversario`
+  y `parejas.titulo_aniversario`.
 - **Eventos:** `eventos.origen` con valor por defecto `manual` y
-  `CHECK (origen IN ('manual', 'tienda', 'tarea', 'bono', 'planta'))`.
+  `CHECK (origen IN ('manual', 'tienda', 'tarea', 'bono', 'planta', 'jardin'))`.
+- **Migración:** `db/migrations/2026_11_29_jardin.sql` aplica estos cambios sobre
+  una base existente de forma idempotente.
 
 El resto del esquema funciona con el código, pero se recomienda al SM aplicar
 estos cambios cuando pueda modificarse el archivo `.sql`:

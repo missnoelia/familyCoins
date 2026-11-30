@@ -57,8 +57,9 @@ function comprobarIgual(string $descripcion, mixed $esperado, mixed $obtenido): 
 function limpiar(PDO $db): void
 {
     // Se usa DELETE en lugar de TRUNCATE ... CASCADE para no borrar el
-    // catálogo global de tienda_items, que no pertenece a ninguna pareja.
+    // catálogo global de tienda_items ni el del jardín.
     $db->exec('DELETE FROM pareja_recuerdos');
+    $db->exec('DELETE FROM pareja_inventario');
     $db->exec('DELETE FROM pareja_bonos');
     $db->exec('DELETE FROM pareja_tareas');
     $db->exec('DELETE FROM pareja_planta_cambios');
@@ -84,6 +85,7 @@ $rechargeModel = new Recharge($db);
 $balanceModel = new Balance($db);
 $statsModel = new Stats($db);
 $streakModel = new Streak($db);
+$gardenModel = new Garden($db);
 $plantModel = new Plant($db);
 $shopModel = new Shop($db);
 $bonusModel = new Bonus($db);
@@ -351,71 +353,89 @@ try {
 
     $estadoSinPlanta = $plantModel->getEstado((int) $u5);
     comprobar('la pareja empieza sin planta', $estadoSinPlanta['planta'] === null);
-    comprobarIgual('hay seis plantas disponibles', 6, count($estadoSinPlanta['catalogo']));
+    comprobarIgual('hay nueve plantas disponibles', 9, count($estadoSinPlanta['catalogo']));
 
     $primeraPlanta = $plantModel->elegir((int) $u5, 'monstera');
     comprobarIgual('la primera planta es gratis', 0, $primeraPlanta['coste']);
     comprobarIgual('la planta empieza en semilla', 0, $primeraPlanta['estado']['planta']['etapa']);
 
-    $cambioPlanta = $plantModel->elegir((int) $u5, 'cactus');
-    comprobarIgual('cambiar de planta cuesta 20 coins', 20, $cambioPlanta['coste']);
-    comprobarIgual('el cambio conserva la etapa', 0, $cambioPlanta['estado']['planta']['etapa']);
-    comprobar('el cambio deja un evento de origen planta', (int) $db->query(
-        "SELECT COUNT(*) FROM eventos WHERE origen = 'planta' AND usuario_id = {$u5}"
+    comprobar('una planta de pago no se puede elegir sin comprarla', (static function () use ($plantModel, $u5): bool {
+        try {
+            $plantModel->elegir((int) $u5, 'cactus');
+
+            return false;
+        } catch (ApiException $e) {
+            return $e->httpStatus() === 409;
+        }
+    })());
+
+    $compraCactus = $gardenModel->comprar((int) $u5, 'cactus');
+    comprobarIgual('comprar una planta cuesta su precio', 25, (int) $compraCactus['item']['precio']);
+    comprobar('la planta comprada queda en el inventario', in_array('cactus', $compraCactus['estado']['comprados'], true));
+    comprobar('la compra genera un evento de jardín', (int) $db->query(
+        "SELECT COUNT(*) FROM eventos WHERE origen = 'jardin' AND usuario_id = {$u5}"
     )->fetchColumn() === 1);
 
-    $plantModel->registrarDiaCompletado($parejaNueva);
-    $plantModel->registrarDiaCompletado($parejaNueva);
-    $plantModel->registrarDiaCompletado($parejaNueva);
+    $cambioPlanta = $plantModel->elegir((int) $u5, 'cactus');
+    comprobarIgual('cambiar de planta es gratis', 0, $cambioPlanta['coste']);
+    comprobarIgual('el cambio conserva la etapa', 0, $cambioPlanta['estado']['planta']['etapa']);
+
+    $plantModel->registrarCuidado($parejaNueva, (int) $u5);
+    $plantModel->registrarCuidado($parejaNueva, (int) $u5);
+    $plantModel->registrarCuidado($parejaNueva, (int) $u5);
     $estadoCrecida = $plantModel->getEstado((int) $u5);
-    comprobarIgual('tres días hacen crecer a brote', 1, $estadoCrecida['planta']['etapa']);
+    comprobarIgual('tres cuidados hacen crecer a brote', 1, $estadoCrecida['planta']['etapa']);
     comprobarIgual('el progreso vuelve a cero tras subir de etapa', 0, $estadoCrecida['planta']['progreso_dias']);
     comprobarIgual('la etapa máxima se conserva', 1, $estadoCrecida['planta']['etapa_maxima']);
 
     $haceDosDias = api_hoy()->modify('-2 days')->format('Y-m-d');
     $db->exec(
-        "INSERT INTO pareja_streaks (pareja_id, racha_actual, racha_maxima, ultimo_dia_completo)
-         VALUES ({$parejaNueva}, 3, 3, '{$haceDosDias}')
-         ON DUPLICATE KEY UPDATE racha_actual = 3, racha_maxima = 3, ultimo_dia_completo = '{$haceDosDias}'"
+        "INSERT INTO pareja_streak_checkins (pareja_id, usuario_id, fecha)
+         VALUES ({$parejaNueva}, {$u5}, '{$haceDosDias}')
+         ON DUPLICATE KEY UPDATE fecha = fecha"
     );
     $db->exec(
         "UPDATE pareja_plantas
          SET etapa = 2, etapa_maxima = 2, progreso_dias = 2,
              degradada_para = NULL, reiniciada_para = NULL
-         WHERE pareja_id = {$parejaNueva}"
+         WHERE pareja_id = {$parejaNueva} AND usuario_id = {$u5}"
     );
     $plantModel->sincronizar($parejaNueva);
     $trasRotura = $db->query(
-        "SELECT etapa, progreso_dias FROM pareja_plantas WHERE pareja_id = {$parejaNueva}"
+        "SELECT etapa, progreso_dias FROM pareja_plantas
+         WHERE pareja_id = {$parejaNueva} AND usuario_id = {$u5}"
     )->fetch(PDO::FETCH_ASSOC);
-    comprobarIgual('una racha rota baja una etapa', 1, (int) $trasRotura['etapa']);
-    comprobarIgual('una racha rota reinicia el progreso', 0, (int) $trasRotura['progreso_dias']);
+    comprobarIgual('dos días sin cuidar bajan una etapa', 1, (int) $trasRotura['etapa']);
+    comprobarIgual('dos días sin cuidar reinician el progreso', 0, (int) $trasRotura['progreso_dias']);
 
     $plantModel->sincronizar($parejaNueva);
     comprobarIgual('la rotura solo se aplica una vez', 1, (int) $db->query(
-        "SELECT etapa FROM pareja_plantas WHERE pareja_id = {$parejaNueva}"
+        "SELECT etapa FROM pareja_plantas
+         WHERE pareja_id = {$parejaNueva} AND usuario_id = {$u5}"
     )->fetchColumn());
 
     $haceCuatroDias = api_hoy()->modify('-4 days')->format('Y-m-d');
+    $db->exec("DELETE FROM pareja_streak_checkins WHERE pareja_id = {$parejaNueva}");
     $db->exec(
-        "UPDATE pareja_streaks SET ultimo_dia_completo = '{$haceCuatroDias}'
-         WHERE pareja_id = {$parejaNueva}"
+        "INSERT INTO pareja_streak_checkins (pareja_id, usuario_id, fecha)
+         VALUES ({$parejaNueva}, {$u5}, '{$haceCuatroDias}')"
     );
     $db->exec(
         "UPDATE pareja_plantas
          SET etapa = 3, etapa_maxima = 3, progreso_dias = 5,
              degradada_para = '{$haceCuatroDias}', reiniciada_para = NULL
-         WHERE pareja_id = {$parejaNueva}"
+         WHERE pareja_id = {$parejaNueva} AND usuario_id = {$u5}"
     );
     $plantModel->sincronizar($parejaNueva);
     $trasReinicio = $db->query(
-        "SELECT etapa, etapa_maxima, progreso_dias FROM pareja_plantas WHERE pareja_id = {$parejaNueva}"
+        "SELECT etapa, etapa_maxima, progreso_dias FROM pareja_plantas
+         WHERE pareja_id = {$parejaNueva} AND usuario_id = {$u5}"
     )->fetch(PDO::FETCH_ASSOC);
-    comprobarIgual('cuatro días sin racha reinician la planta', 0, (int) $trasReinicio['etapa']);
+    comprobarIgual('cuatro días sin cuidar reinician la planta', 0, (int) $trasReinicio['etapa']);
     comprobarIgual('el reinicio conserva la etapa máxima', 3, (int) $trasReinicio['etapa_maxima']);
     comprobarIgual('el reinicio borra el progreso', 0, (int) $trasReinicio['progreso_dias']);
 
-    // Integración con la racha: completar el día debe sumar un día de planta.
+    // Integración con la racha: cada cuidado suma un día a la planta de quien cuida.
     $ayerPlanta = api_hoy()->modify('-1 day')->format('Y-m-d');
     $db->exec("DELETE FROM pareja_streak_checkins WHERE pareja_id = {$parejaNueva}");
     $db->exec(
@@ -425,8 +445,9 @@ try {
     );
     $streakModel->registrarEntrada((int) $u5);
     $streakModel->registrarEntrada((int) $u6);
-    comprobarIgual('completar la racha hace crecer la planta', 1, (int) $db->query(
-        "SELECT progreso_dias FROM pareja_plantas WHERE pareja_id = {$parejaNueva}"
+    comprobarIgual('cuidar hace crecer la planta de quien cuida', 1, (int) $db->query(
+        "SELECT progreso_dias FROM pareja_plantas
+         WHERE pareja_id = {$parejaNueva} AND usuario_id = {$u5}"
     )->fetchColumn());
 
     echo "\n== Dos plantas por pareja ==\n";
@@ -443,9 +464,9 @@ try {
 
     comprobar('u5 ya tiene su propia planta', $plantasU6Inicial[(int) $u5]['planta'] !== null);
 
-    $primeraU6 = $plantModel->elegir((int) $u6, 'girasol');
+    $primeraU6 = $plantModel->elegir((int) $u6, 'tulip');
     comprobarIgual('la primera planta de u6 es gratis', 0, $primeraU6['coste']);
-    comprobarIgual('u6 elige su propia especie', 'girasol', $primeraU6['estado']['mi_planta']['planta_id']);
+    comprobarIgual('u6 elige su propia especie', 'tulip', $primeraU6['estado']['mi_planta']['planta_id']);
 
     $estadoU5 = $plantModel->getEstado((int) $u5);
     comprobarIgual('la planta de u5 no cambia', 'cactus', $estadoU5['mi_planta']['planta_id']);
@@ -454,29 +475,34 @@ try {
     $rechargeModel->create((int) $u6, 50, api_hoy()->format('Y-m-d'), 'Prueba dos plantas');
     $saldoU5AntesCambio = $balanceModel->getSaldoUsuario((int) $u5);
     $saldoU6AntesCambio = $balanceModel->getSaldoUsuario((int) $u6);
-    $cambioU6 = $plantModel->elegir((int) $u6, 'suculenta');
-    comprobarIgual('cambiar la planta de u6 cuesta 20', 20, $cambioU6['coste']);
+    $compraSuculenta = $gardenModel->comprar((int) $u6, 'suculenta');
+    comprobarIgual('comprar la suculenta cuesta 20', 20, (int) $compraSuculenta['item']['precio']);
     comprobarIgual(
-        'el cambio lo paga u6',
+        'la compra la paga u6',
         $saldoU6AntesCambio - 20,
         $balanceModel->getSaldoUsuario((int) $u6)
     );
     comprobarIgual(
-        'el cambio no toca el saldo de u5',
+        'la compra no toca el saldo de u5',
         $saldoU5AntesCambio,
         $balanceModel->getSaldoUsuario((int) $u5)
     );
 
-    $plantModel->registrarDiaCompletado($parejaNueva);
+    $cambioU6 = $plantModel->elegir((int) $u6, 'suculenta');
+    comprobarIgual('cambiar la planta de u6 es gratis', 0, $cambioU6['coste']);
+    comprobarIgual('u6 cambia a suculenta', 'suculenta', $cambioU6['estado']['mi_planta']['planta_id']);
+
+    $plantModel->registrarCuidado($parejaNueva, (int) $u5);
+    $plantModel->registrarCuidado($parejaNueva, (int) $u6);
     $estadoU5TrasDia = $plantModel->getEstado((int) $u5);
     $estadoU6TrasDia = $plantModel->getEstado((int) $u6);
     comprobarIgual(
-        'el día completado avanza la planta de u5',
+        'el cuidado avanza la planta de u5',
         2,
         $estadoU5TrasDia['mi_planta']['progreso_dias']
     );
     comprobarIgual(
-        'el día completado avanza la planta de u6',
+        'el cuidado avanza la planta de u6',
         1,
         $estadoU6TrasDia['mi_planta']['progreso_dias']
     );
@@ -587,8 +613,21 @@ try {
     $aniversarioAnterior = api_hoy()->modify('-1 year')->format('Y-m-d');
     $userModel->updateBirthday((int) $u5, $hoyBonus);
     comprobarIgual('se guarda el cumpleaños', $hoyBonus, $userModel->getById((int) $u5)['fecha_nacimiento']);
-    $parejaAniversario = $coupleModel->actualizarAniversario((int) $u5, $aniversarioAnterior);
+    $parejaAniversario = $coupleModel->actualizarAniversario(
+        (int) $u5,
+        $aniversarioAnterior,
+        'Nuestro día',
+        true
+    );
     comprobarIgual('se guarda el aniversario', $aniversarioAnterior, $parejaAniversario['fecha_aniversario']);
+    comprobarIgual('se guarda el título del aniversario', 'Nuestro día', $parejaAniversario['titulo_aniversario']);
+
+    $parejaSinTocarTitulo = $coupleModel->actualizarAniversario((int) $u5, $aniversarioAnterior);
+    comprobarIgual(
+        'cambiar solo la fecha conserva el título',
+        'Nuestro día',
+        $parejaSinTocarTitulo['titulo_aniversario']
+    );
 
     $saldoU5Antes = $balanceModel->getSaldoUsuario((int) $u5);
     $saldoU6Antes = $balanceModel->getSaldoUsuario((int) $u6);
@@ -673,11 +712,29 @@ try {
     );
     comprobarIgual('el coleccionista muestra el progreso', 2, $logrosPorId['collector']['progreso']);
 
-    $tareaColeccion = $shopModel->crearTarea((int) $u5, (int) $itemsPorClave['masaje']['id']);
-    $shopModel->confirmarTarea((int) $u6, (int) $tareaColeccion['id']);
-    $db->exec(
-        "UPDATE pareja_streaks SET racha_maxima = 30 WHERE pareja_id = {$parejaNueva}"
+    // El coleccionista cuenta artículos distintos del inventario del jardín.
+    $compraColeccion = $gardenModel->comprar((int) $u5, 'butterfly');
+    comprobarIgual('comprar la mariposa cuesta 15', 15, (int) $compraColeccion['item']['precio']);
+
+    // La semana y el mes usan la racha individual máxima. Se insertan 30 días
+    // consecutivos de cuidado de u5 (el de hoy ya existe y se ignora).
+    $stmtCheckin = $db->prepare(
+        'INSERT IGNORE INTO pareja_streak_checkins (pareja_id, usuario_id, fecha)
+         VALUES (:pareja_id, :usuario_id, :fecha)'
     );
+
+    for ($i = 29; $i >= 0; $i--) {
+        $stmtCheckin->execute([
+            ':pareja_id' => $parejaNueva,
+            ':usuario_id' => (int) $u5,
+            ':fecha' => api_hoy()->modify("-{$i} days")->format('Y-m-d'),
+        ]);
+    }
+
+    comprobarIgual('u5 acumula treinta cuidados individuales', 30, (int) $db->query(
+        "SELECT COUNT(DISTINCT fecha) FROM pareja_streak_checkins
+         WHERE pareja_id = {$parejaNueva} AND usuario_id = {$u5}"
+    )->fetchColumn());
 
     $logrosFinales = [];
 

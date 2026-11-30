@@ -535,6 +535,7 @@ require_once __DIR__ . '/../models/Recharge.php';
 require_once __DIR__ . '/../models/Balance.php';
 require_once __DIR__ . '/../models/Stats.php';
 require_once __DIR__ . '/../models/Streak.php';
+require_once __DIR__ . '/../models/Garden.php';
 require_once __DIR__ . '/../models/Plant.php';
 require_once __DIR__ . '/../models/Shop.php';
 require_once __DIR__ . '/../models/Bonus.php';

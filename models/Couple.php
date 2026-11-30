@@ -210,7 +210,7 @@ class Couple
 
         $whereSql = $where === [] ? '' : ' WHERE ' . implode(' AND ', $where);
 
-        $campos = 'p.id, p.fecha_aniversario, p.created_at,
+        $campos = 'p.id, p.fecha_aniversario, p.titulo_aniversario, p.created_at,
                    u1.id AS u1_id, u1.nombre AS u1_nombre, u1.email AS u1_email,
                    u1.codigo AS u1_codigo, u1.rol AS u1_rol,
                    u1.saldo_inicial AS u1_saldo_inicial, u1.fecha_nacimiento AS u1_fecha_nacimiento,
@@ -243,6 +243,7 @@ class Couple
             $parejas[] = [
                 'id' => (int) $fila['id'],
                 'fecha_aniversario' => $fila['fecha_aniversario'],
+                'titulo_aniversario' => $fila['titulo_aniversario'],
                 'created_at' => $fila['created_at'],
                 'usuario_1' => self::normalizarMiembro($fila, 'u1'),
                 'usuario_2' => self::normalizarMiembro($fila, 'u2'),
@@ -270,7 +271,7 @@ class Couple
      */
     public function adminGet(int $id): ?array
     {
-        $sql = 'SELECT p.id, p.fecha_aniversario, p.created_at,
+        $sql = 'SELECT p.id, p.fecha_aniversario, p.titulo_aniversario, p.created_at,
                        u1.id AS u1_id, u1.nombre AS u1_nombre, u1.email AS u1_email,
                        u1.codigo AS u1_codigo, u1.rol AS u1_rol,
                        u1.saldo_inicial AS u1_saldo_inicial, u1.fecha_nacimiento AS u1_fecha_nacimiento,
@@ -298,6 +299,7 @@ class Couple
         return [
             'id' => (int) $fila['id'],
             'fecha_aniversario' => $fila['fecha_aniversario'],
+            'titulo_aniversario' => $fila['titulo_aniversario'],
             'created_at' => $fila['created_at'],
             'usuario_1' => self::normalizarMiembro($fila, 'u1'),
             'usuario_2' => self::normalizarMiembro($fila, 'u2'),
@@ -375,12 +377,12 @@ class Couple
     /**
      * Datos básicos de la pareja del usuario (incluido el aniversario).
      *
-     * @return array{id: int, usuario_1_id: int, usuario_2_id: int, fecha_aniversario: ?string}|null
+     * @return array{id: int, usuario_1_id: int, usuario_2_id: int, fecha_aniversario: ?string, titulo_aniversario: ?string}|null
      */
     public function getParejaDeUsuario(int $usuarioId): ?array
     {
         $stmt = $this->db->prepare(
-            'SELECT id, usuario_1_id, usuario_2_id, fecha_aniversario
+            'SELECT id, usuario_1_id, usuario_2_id, fecha_aniversario, titulo_aniversario
              FROM parejas
              WHERE usuario_1_id = :usuario1 OR usuario_2_id = :usuario2
              LIMIT 1'
@@ -400,30 +402,52 @@ class Couple
             'usuario_1_id' => (int) $pareja['usuario_1_id'],
             'usuario_2_id' => (int) $pareja['usuario_2_id'],
             'fecha_aniversario' => $pareja['fecha_aniversario'],
+            'titulo_aniversario' => $pareja['titulo_aniversario'],
         ];
     }
 
     /**
-     * Actualiza la fecha de aniversario de la pareja del usuario.
+     * Actualiza la fecha y, opcionalmente, el título del aniversario.
      *
-     * @return array{id: int, usuario_1_id: int, usuario_2_id: int, fecha_aniversario: ?string}|null
+     * El título solo se modifica cuando $actualizarTitulo es true para no
+     * borrarlo en las llamadas antiguas que solo cambian la fecha.
+     *
+     * @return array{id: int, usuario_1_id: int, usuario_2_id: int, fecha_aniversario: ?string, titulo_aniversario: ?string}|null
      */
-    public function actualizarAniversario(int $usuarioId, ?string $fecha): ?array
-    {
+    public function actualizarAniversario(
+        int $usuarioId,
+        ?string $fecha,
+        ?string $titulo = null,
+        bool $actualizarTitulo = false
+    ): ?array {
         $pareja = $this->getParejaDeUsuario($usuarioId);
 
         if ($pareja === null) {
             return null;
         }
 
-        $stmt = $this->db->prepare(
-            'UPDATE parejas SET fecha_aniversario = :fecha WHERE id = :id'
-        );
+        $sql = 'UPDATE parejas SET fecha_aniversario = :fecha';
+
+        if ($actualizarTitulo) {
+            $sql .= ', titulo_aniversario = :titulo';
+        }
+
+        $sql .= ' WHERE id = :id';
+
+        $stmt = $this->db->prepare($sql);
 
         if ($fecha === null) {
             $stmt->bindValue(':fecha', null, PDO::PARAM_NULL);
         } else {
             $stmt->bindValue(':fecha', $fecha, PDO::PARAM_STR);
+        }
+
+        if ($actualizarTitulo) {
+            if ($titulo === null || trim($titulo) === '') {
+                $stmt->bindValue(':titulo', null, PDO::PARAM_NULL);
+            } else {
+                $stmt->bindValue(':titulo', trim($titulo), PDO::PARAM_STR);
+            }
         }
 
         $stmt->bindValue(':id', $pareja['id'], PDO::PARAM_INT);

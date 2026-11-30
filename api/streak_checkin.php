@@ -11,15 +11,16 @@ try {
 
     $resultado = (new Streak($db))->registrarEntrada((int) $usuario['id']);
 
-    if ($resultado['completado_ahora']) {
-        $mensaje = '¡Habéis completado el día! Racha actual: '
+    if (!$resultado['registrada']) {
+        $mensaje = 'Ya has cuidado tu planta hoy.';
+    } elseif ($resultado['completado_ahora']) {
+        $mensaje = '¡Habéis cuidado el jardín juntos! Racha de pareja: '
             . $resultado['racha_actual'] . '.';
-    } elseif (!$resultado['registrada']) {
-        $mensaje = 'Ya tenías registrada la entrada de hoy.';
     } elseif ($resultado['completado_hoy']) {
-        $mensaje = 'Entrada registrada. El día ya estaba completo.';
+        $mensaje = '¡Has cuidado tu planta! El día ya estaba completo para los dos.';
     } else {
-        $mensaje = 'Entrada registrada. Falta que tu pareja entre hoy.';
+        $mensaje = '¡Has cuidado tu planta! Tu racha individual es de '
+            . $resultado['mi_racha_actual'] . ' días. Falta que tu pareja cuide la suya.';
     }
 
     api_responder(200, [

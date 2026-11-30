@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 class Event
 {
-    public const ORIGENES = ['manual', 'tienda', 'tarea', 'bono', 'planta'];
+    public const ORIGENES = ['manual', 'tienda', 'tarea', 'bono', 'planta', 'jardin'];
 
     private PDO $db;
 
