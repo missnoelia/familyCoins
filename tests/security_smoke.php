@@ -179,6 +179,7 @@ function limpiarBase(PDO $db): void
     $db->exec('DELETE FROM pareja_recuerdos');
     $db->exec('DELETE FROM pareja_bonos');
     $db->exec('DELETE FROM pareja_tareas');
+    $db->exec('DELETE FROM pareja_inventario');
     $db->exec('DELETE FROM pareja_planta_cambios');
     $db->exec('DELETE FROM pareja_plantas');
     $db->exec('DELETE FROM pareja_streak_checkins');
@@ -333,11 +334,26 @@ try {
     comprobar('la racha empieza en cero', (int) datos($rachaInicial, 'data.racha_actual') === 0);
     comprobar('el día no está completo al empezar', datos($rachaInicial, 'data.completado_hoy') === false);
 
+    // check_login no debe registrar el cuidado: el frontend llama a streak_checkin.
+    $checkSinEntrada = http('GET', '/api/check_login.php', null, 'daria');
+    esperarEstado('check_login sin cuidado responde 200', 200, $checkSinEntrada);
+    comprobar(
+        'check_login no marca la entrada del día',
+        datos($checkSinEntrada, 'data.streak.yo_he_entrado') === false
+    );
+    comprobarIgual('check_login no crea check-ins', 0, (int) $db->query(
+        'SELECT COUNT(*) FROM pareja_streak_checkins'
+    )->fetchColumn());
+
     $entrada1 = http('POST', '/api/streak_checkin.php', null, 'daria');
     esperarEstado('el check-in de Daria responde 200', 200, $entrada1);
     comprobar('el check-in de Daria se registra', datos($entrada1, 'data.registrada') === true);
     comprobar('una entrada sola no completa el día', datos($entrada1, 'data.completado_hoy') === false);
     comprobar('la racha sigue en cero con una entrada', (int) datos($entrada1, 'data.racha_actual') === 0);
+    comprobar(
+        'el check-in avanza la racha individual de Daria',
+        (int) datos($entrada1, 'data.mi_racha_actual') === 1
+    );
 
     $repetida = http('POST', '/api/streak_checkin.php', null, 'daria');
     esperarEstado('el check-in repetido responde 200', 200, $repetida);
@@ -385,12 +401,20 @@ try {
         'efecto' => 'resta',
     ], 'daria'));
 
-    esperarEstado('evento propio', 201, http('POST', '/api/evento_create.php', [
+    esperarEstado('un gasto sin saldo suficiente se rechaza', 409, http('POST', '/api/evento_create.php', [
         'usuario_id' => $id1,
         'nombre' => 'Cena',
         'fecha' => '2026-11-01',
         'coste' => 20,
         'efecto' => 'resta',
+    ], 'daria'));
+
+    esperarEstado('evento propio', 201, http('POST', '/api/evento_create.php', [
+        'usuario_id' => $id1,
+        'nombre' => 'Ingreso',
+        'fecha' => '2026-11-01',
+        'coste' => 5,
+        'efecto' => 'suma',
     ], 'daria'));
 
     echo "\n== Validación de estadísticas ==\n";
@@ -474,7 +498,7 @@ try {
 
     $resumen = http('GET', '/api/admin_resumen.php', null, 'admin');
     esperarEstado('resumen de administración', 200, $resumen);
-    comprobar('el resumen calcula el saldo global', (int) datos($resumen, 'data.saldo_global') === 5);
+    comprobar('el resumen calcula el saldo global', (int) datos($resumen, 'data.saldo_global') === 30);
 
     esperarEstado('eventos globales', 200, http('GET', '/api/admin_eventos_list.php?limite=10', null, 'admin'));
     esperarEstado('recargas globales', 200, http('GET', '/api/admin_recargas_list.php?limite=10', null, 'admin'));
@@ -547,6 +571,18 @@ try {
 
     echo "\n== Planta compartida ==\n";
 
+    $saldoActual = static function () use ($id1): int {
+        $respuesta = http('GET', '/api/saldos.php', null, 'daria');
+
+        foreach ((array) datos($respuesta, 'data.usuarios') as $fila) {
+            if ((int) $fila['usuario_id'] === $id1) {
+                return (int) $fila['saldo'];
+            }
+        }
+
+        return -999999;
+    };
+
     esperarEstado('el administrador asigna saldo para las pruebas de tienda', 200, http(
         'POST',
         '/api/admin_usuario_update.php',
@@ -557,16 +593,63 @@ try {
     $plantaInicial = http('GET', '/api/planta.php', null, 'daria');
     esperarEstado('la planta responde 200', 200, $plantaInicial);
     comprobar('la pareja empieza sin planta', datos($plantaInicial, 'data.planta') === null);
-    comprobarIgual('el catálogo tiene seis plantas', 6, count((array) datos($plantaInicial, 'data.catalogo')));
+    comprobarIgual('el catálogo tiene nueve plantas', 9, count((array) datos($plantaInicial, 'data.catalogo')));
 
     esperarEstado('elegir la primera planta es gratis', 200, http('POST', '/api/planta_elegir.php', [
         'planta_id' => 'monstera',
     ], 'daria'));
+
+    esperarEstado('una planta de pago no se elige sin comprarla', 409, http(
+        'POST',
+        '/api/planta_elegir.php',
+        ['planta_id' => 'cactus'],
+        'daria'
+    ));
+
+    $jardinHttp = http('GET', '/api/jardin.php', null, 'daria');
+    esperarEstado('la tienda del jardín responde 200', 200, $jardinHttp);
+    comprobarIgual(
+        'el jardín tiene trece artículos',
+        13,
+        count((array) datos($jardinHttp, 'data.catalogo'))
+    );
+    comprobarIgual(
+        'el inventario empieza vacío',
+        0,
+        count((array) datos($jardinHttp, 'data.inventario'))
+    );
+
+    $saldoAntesJardin = $saldoActual();
+    $compraCactus = http('POST', '/api/jardin_comprar.php', ['clave' => 'cactus'], 'daria');
+    esperarEstado('comprar el cactus responde 201', 201, $compraCactus);
+    comprobarIgual('la compra del jardín descuenta 25 coins', $saldoAntesJardin - 25, $saldoActual());
+    comprobar(
+        'el cactus entra en el inventario',
+        in_array('cactus', (array) datos($compraCactus, 'data.comprados'), true)
+    );
+
+    esperarEstado('comprar una planta gratuita devuelve 400', 400, http(
+        'POST',
+        '/api/jardin_comprar.php',
+        ['clave' => 'tulip'],
+        'daria'
+    ));
+    esperarEstado('comprar dos veces el mismo artículo devuelve 409', 409, http(
+        'POST',
+        '/api/jardin_comprar.php',
+        ['clave' => 'cactus'],
+        'daria'
+    ));
+
+    $inventarioHttp = http('GET', '/api/inventario.php', null, 'daria');
+    esperarEstado('el inventario responde 200', 200, $inventarioHttp);
+    comprobarIgual('el inventario tiene un artículo', 1, (int) datos($inventarioHttp, 'data.total'));
+
     $cambioPlantaHttp = http('POST', '/api/planta_elegir.php', [
         'planta_id' => 'cactus',
     ], 'daria');
-    esperarEstado('cambiar de planta responde 200', 200, $cambioPlantaHttp);
-    comprobar('el cambio de planta cuesta 20 coins', (int) datos($cambioPlantaHttp, 'coste') === 20);
+    esperarEstado('elegir una planta comprada responde 200', 200, $cambioPlantaHttp);
+    comprobar('cambiar de planta es gratis', (int) datos($cambioPlantaHttp, 'coste') === 0);
     comprobar('la planta cambia de especie', datos($cambioPlantaHttp, 'data.planta.planta_id') === 'cactus');
 
     esperarEstado('una planta inexistente devuelve 400', 400, http('POST', '/api/planta_elegir.php', [
@@ -583,12 +666,12 @@ try {
     );
 
     $eleccionIntruso = http('POST', '/api/planta_elegir.php', [
-        'planta_id' => 'girasol',
+        'planta_id' => 'tulip',
     ], 'intruso');
     esperarEstado('Intruso elige su primera planta', 200, $eleccionIntruso);
     comprobar(
         'Intruso elige su propia especie',
-        datos($eleccionIntruso, 'data.mi_planta.planta_id') === 'girasol'
+        datos($eleccionIntruso, 'data.mi_planta.planta_id') === 'tulip'
     );
 
     $plantasPareja = [];
@@ -602,8 +685,8 @@ try {
         $plantasPareja[$id1]['planta']['planta_id'] === 'cactus'
     );
     comprobar(
-        'Intruso tiene girasol',
-        $plantasPareja[$id3]['planta']['planta_id'] === 'girasol'
+        'Intruso tiene tulipán',
+        $plantasPareja[$id3]['planta']['planta_id'] === 'tulip'
     );
 
     echo "\n== Tienda y tareas ==\n";
@@ -655,18 +738,6 @@ try {
     $tareasVacias = http('GET', '/api/tareas.php', null, 'daria');
     esperarEstado('listar tareas responde 200', 200, $tareasVacias);
     comprobarIgual('no hay tareas al empezar', 0, (int) datos($tareasVacias, 'meta.total'));
-
-    $saldoActual = static function () use ($id1): int {
-        $respuesta = http('GET', '/api/saldos.php', null, 'daria');
-
-        foreach ((array) datos($respuesta, 'data.usuarios') as $fila) {
-            if ((int) $fila['usuario_id'] === $id1) {
-                return (int) $fila['saldo'];
-            }
-        }
-
-        return -999999;
-    };
 
     $saldoAntesCompra = $saldoActual();
     $compraHttp = http('POST', '/api/tarea_create.php', [
@@ -764,7 +835,7 @@ try {
     esperarEstado('guardar el aniversario de la pareja', 200, http(
         'POST',
         '/api/pareja_aniversario.php',
-        ['fecha_aniversario' => $aniversarioAnterior],
+        ['fecha_aniversario' => $aniversarioAnterior, 'titulo' => 'Nuestro día'],
         'daria'
     ));
 
@@ -772,6 +843,10 @@ try {
     esperarEstado('consultar el perfil responde 200', 200, $perfil);
     comprobar('el perfil incluye el cumpleaños', datos($perfil, 'data.usuario.fecha_nacimiento') === $hoyRacha);
     comprobar('el perfil incluye el aniversario', datos($perfil, 'data.pareja_info.fecha_aniversario') === $aniversarioAnterior);
+    comprobar(
+        'el perfil incluye el título del aniversario',
+        datos($perfil, 'data.pareja_info.titulo_aniversario') === 'Nuestro día'
+    );
 
     $saldoDariaAntesBonos = $saldoActual();
     $saldoIntrusoAntesBonos = (static function () use ($id3): int {
@@ -902,9 +977,130 @@ try {
     comprobar('la semana sigue bloqueada', $logrosPorId['week']['desbloqueado'] === false);
     comprobar('el mes sigue bloqueado', $logrosPorId['month']['desbloqueado'] === false);
     comprobar(
-        'el coleccionista sigue bloqueado con dos artículos',
+        'el coleccionista sigue bloqueado con un artículo',
         $logrosPorId['collector']['desbloqueado'] === false
     );
+    comprobarIgual('el coleccionista muestra el progreso', 1, (int) $logrosPorId['collector']['progreso']);
+
+    // El coleccionista cuenta artículos distintos del inventario del jardín.
+    esperarEstado('comprar la mariposa para la colección', 201, http(
+        'POST',
+        '/api/jardin_comprar.php',
+        ['clave' => 'butterfly'],
+        'daria'
+    ));
+    esperarEstado('comprar el arcoíris para la colección', 201, http(
+        'POST',
+        '/api/jardin_comprar.php',
+        ['clave' => 'rainbow'],
+        'daria'
+    ));
+
+    // La semana y el mes usan la racha individual máxima: 30 cuidados seguidos.
+    $parejaLogros = (int) $db->query(
+        "SELECT id FROM parejas WHERE usuario_1_id = {$id1} OR usuario_2_id = {$id1} LIMIT 1"
+    )->fetchColumn();
+    $stmtCheckin = $db->prepare(
+        'INSERT IGNORE INTO pareja_streak_checkins (pareja_id, usuario_id, fecha)
+         VALUES (:pareja_id, :usuario_id, :fecha)'
+    );
+    $hoyLogros = new DateTimeImmutable('now', $zonaRacha);
+
+    for ($i = 29; $i >= 0; $i--) {
+        $stmtCheckin->execute([
+            ':pareja_id' => $parejaLogros,
+            ':usuario_id' => $id1,
+            ':fecha' => $hoyLogros->modify("-{$i} days")->format('Y-m-d'),
+        ]);
+    }
+
+    $logrosFinales = http('GET', '/api/logros.php', null, 'daria');
+    esperarEstado('los logros finales responden 200', 200, $logrosFinales);
+
+    $logrosFinalesPorId = [];
+
+    foreach ((array) datos($logrosFinales, 'data') as $logro) {
+        $logrosFinalesPorId[$logro['id']] = $logro;
+    }
+
+    comprobar(
+        'el coleccionista se desbloquea con tres artículos',
+        $logrosFinalesPorId['collector']['desbloqueado'] === true
+    );
+    comprobar(
+        'la semana se desbloquea con 30 cuidados individuales',
+        $logrosFinalesPorId['week']['desbloqueado'] === true
+    );
+    comprobar(
+        'el mes se desbloquea con 30 cuidados individuales',
+        $logrosFinalesPorId['month']['desbloqueado'] === true
+    );
+
+    echo "\n== Movimientos y panel ==\n";
+
+    $cuidadosHttp = http('GET', '/api/cuidados.php', null, 'daria');
+    esperarEstado('los cuidados responden 200', 200, $cuidadosHttp);
+    comprobarIgual(
+        'los cuidados muestran dos miembros',
+        2,
+        count((array) datos($cuidadosHttp, 'data.miembros'))
+    );
+
+    $dashboardHttp = http('GET', '/api/dashboard.php', null, 'daria');
+    esperarEstado('el panel responde 200', 200, $dashboardHttp);
+    comprobar('el panel incluye al usuario', (int) datos($dashboardHttp, 'data.usuario.id') === $id1);
+    comprobar('el panel incluye el jardín', is_array(datos($dashboardHttp, 'data.jardin')));
+    comprobar('el panel incluye los logros', is_array(datos($dashboardHttp, 'data.logros')));
+
+    $saldoAntesIngreso = $saldoActual();
+    $ingresoHttp = http('POST', '/api/movimiento_create.php', [
+        'nombre' => 'Venta',
+        'fecha' => $hoyRacha,
+        'importe' => 40,
+        'tipo' => 'income',
+    ], 'daria');
+    esperarEstado('registrar un ingreso responde 201', 201, $ingresoHttp);
+    comprobarIgual('el ingreso se acredita al destinatario', $saldoAntesIngreso + 40, $saldoActual());
+    comprobar('el movimiento devuelve el tipo', datos($ingresoHttp, 'data.tipo') === 'income');
+
+    $saldoAntesGasto = $saldoActual();
+    $gastoHttp = http('POST', '/api/movimiento_create.php', [
+        'nombre' => 'Cine',
+        'fecha' => $hoyRacha,
+        'importe' => 10,
+        'tipo' => 'expense',
+    ], 'daria');
+    esperarEstado('registrar un gasto responde 201', 201, $gastoHttp);
+    comprobarIgual('el gasto descuenta al destinatario', $saldoAntesGasto - 10, $saldoActual());
+
+    esperarEstado('un gasto mayor que el saldo se rechaza', 409, http(
+        'POST',
+        '/api/movimiento_create.php',
+        [
+            'nombre' => 'Compra imposible',
+            'fecha' => $hoyRacha,
+            'importe' => 999999,
+            'tipo' => 'expense',
+        ],
+        'daria'
+    ));
+    esperarEstado('evento_create rechaza un gasto mayor que el saldo', 409, http(
+        'POST',
+        '/api/evento_create.php',
+        [
+            'usuario_id' => $id1,
+            'nombre' => 'Gasto imposible',
+            'fecha' => $hoyRacha,
+            'coste' => 999999,
+            'efecto' => 'resta',
+        ],
+        'daria'
+    ));
+
+    $eventosPaginados = http('GET', '/api/eventos_list.php?limite=1', null, 'daria');
+    esperarEstado('el historial paginado responde 200', 200, $eventosPaginados);
+    comprobar('el historial conserva el total', (int) datos($eventosPaginados, 'meta.total') >= 1);
+    comprobarIgual('el historial respeta el límite', 1, count((array) datos($eventosPaginados, 'data')));
 
     echo "\n== Protección de eventos del sistema ==\n";
 

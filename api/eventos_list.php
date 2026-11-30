@@ -102,16 +102,18 @@ try {
         $filtros['dir'] = $direccion;
     }
 
+    $paginacion = api_paginacion(50, 200);
     $eventos = (new Event($db))->getAll($usuarioId, $filtros);
+    $total = count($eventos);
+    $pagina = array_slice($eventos, $paginacion['offset'], $paginacion['limite']);
 
-    api_responder(200, [
-        'success' => true,
-        'data' => $eventos,
-        'meta' => [
-            'total' => count($eventos),
-            'filtros' => $filtros,
-        ],
-    ]);
+    $respuesta = api_paginado($pagina, $total, $paginacion);
+    $respuesta['meta'] = [
+        'total' => $total,
+        'filtros' => $filtros,
+    ];
+
+    api_responder(200, $respuesta);
 } catch (PDOException $e) {
     error_log('FamilyCoins eventos_list: ' . $e->getMessage());
     api_error(500, 'No se han podido consultar los eventos.');

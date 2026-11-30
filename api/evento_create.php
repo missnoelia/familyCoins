@@ -43,6 +43,14 @@ try {
         api_error(403, 'No puedes registrar eventos para ese usuario.');
     }
 
+    if ($efecto === 'resta') {
+        $saldo = (new Balance($db))->getSaldoUsuario($usuarioDestino);
+
+        if ($saldo < $coste) {
+            api_error(409, 'No hay coins suficientes para registrar este gasto.');
+        }
+    }
+
     $predefinidoId = null;
 
     if (isset($datos['predefinido_id']) && $datos['predefinido_id'] !== '' && $datos['predefinido_id'] !== null) {

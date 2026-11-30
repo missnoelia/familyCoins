@@ -55,7 +55,22 @@ cmd /c "C:\xampp\mysql\bin\mysql.exe -u root --default-character-set=utf8mb4 fam
 > `DROP DATABASE` y vuelve a crearlas. Esto elimina todos sus datos.
 
 El script crea las tablas y los datos de ejemplo, incluidos los 11 artículos
-globales de la tienda.
+globales de la tienda de pareja y los 13 artículos del jardín (9 plantas y 4
+adornos).
+
+### Actualizar una base de datos existente
+
+Si la base ya tenía el esquema anterior, no hace falta borrarla: aplica la
+migración del jardín sobre `familycoins` y `familycoins_test`.
+
+```powershell
+cmd /c "C:\xampp\mysql\bin\mysql.exe -u root --default-character-set=utf8mb4 familycoins < db\migrations\2026_11_29_jardin.sql"
+cmd /c "C:\xampp\mysql\bin\mysql.exe -u root --default-character-set=utf8mb4 familycoins_test < db\migrations\2026_11_29_jardin.sql"
+```
+
+La migración es idempotente y compatible con MariaDB 10.4. Añade
+`parejas.titulo_aniversario`, el origen `jardin` de los eventos, el catálogo
+`jardin_items` y el inventario compartido `pareja_inventario`.
 
 ## 3. Configurar la conexión
 
@@ -117,14 +132,14 @@ Las pruebas **vacían las tablas**, así que solo deben apuntar a
 `familycoins_test`. Los scripts abortan si el nombre de la base de datos no
 contiene `test`.
 
-### Pruebas de modelos (160)
+### Pruebas de modelos (169)
 
 ```powershell
 $env:DB_NAME = "familycoins_test"
 C:\xampp\php\php.exe tests\models_test.php
 ```
 
-### Pruebas HTTP (175)
+### Pruebas HTTP (215)
 
 Primero arranca el servidor integrado de PHP (o usa Apache) y después:
 
@@ -140,8 +155,8 @@ Con Apache, cambia `TEST_BASE_URL` por la URL correspondiente, por ejemplo
 Resultado esperado:
 
 ```
-Pruebas: 160  Fallos: 0
-Pruebas: 175  Fallos: 0
+Pruebas: 169  Fallos: 0
+Pruebas: 215  Fallos: 0
 ```
 
 ## 6. Comprobar la instalación en phpMyAdmin
@@ -151,10 +166,12 @@ En `familycoins` deben aparecer, entre otras, estas tablas:
 - `usuarios`, `parejas`, `predefinidos`, `eventos`, `recargas`, `configuracion`
 - `pareja_streaks`, `pareja_streak_checkins`
 - `pareja_plantas`, `pareja_planta_cambios`
+- `jardin_items`, `pareja_inventario`
 - `tienda_items`, `pareja_tareas`, `pareja_bonos`, `pareja_recuerdos`
 
 La tabla `tienda_items` debe tener 11 filas con `pareja_id` a `NULL` (catálogo
-global).
+global). `jardin_items` debe tener 13 filas: 9 plantas (3 gratuitas y 6 de pago) y
+4 adornos. La tabla `parejas` debe incluir la columna `titulo_aniversario`.
 
 ## Problemas frecuentes
 

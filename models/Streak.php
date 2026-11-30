@@ -2,10 +2,12 @@
 declare(strict_types=1);
 
 /**
- * Racha compartida de una pareja.
+ * Racha de una pareja y racha individual de cada miembro.
  *
- * Cada miembro registra su entrada diaria. Cuando los dos han entrado el mismo
- * día, el día se considera completo y la racha avanza una sola vez.
+ * Cada persona registra su cuidado diario. La racha individual cuenta los días
+ * consecutivos en los que esa persona ha cuidado su planta. La racha compartida
+ * solo avanza cuando los dos han cuidado el mismo día y alimenta el logro
+ * "En equipo".
  */
 class Streak
 {
@@ -61,7 +63,7 @@ class Streak
     }
 
     /**
-     * Estado actual de la racha para el usuario autenticado.
+     * Estado actual de la racha compartida y de las rachas individuales.
      *
      * @return array<string, mixed>
      */
@@ -72,18 +74,15 @@ class Streak
         $hoy = $this->hoy();
         $ayer = $this->ayer();
 
-        // Aplica una posible rotura o reinicio de la planta al consultar.
+        // Aplica una posible rotura o reinicio de las plantas al consultar.
         (new Plant($this->db))->sincronizar($parejaId);
 
         $fila = $this->getFilaStreak($parejaId);
         $entradas = $this->getEntradas($parejaId, $hoy);
+        $miembros = $this->getMiembros($pareja, $hoy, $ayer);
 
-        $miembro1 = $pareja['usuario_1_id'];
-        $miembro2 = $pareja['usuario_2_id'];
-        $otroMiembro = $usuarioId === $miembro1 ? $miembro2 : $miembro1;
-
-        $completado = in_array($miembro1, $entradas, true)
-            && in_array($miembro2, $entradas, true);
+        $completado = in_array($pareja['usuario_1_id'], $entradas, true)
+            && in_array($pareja['usuario_2_id'], $entradas, true);
 
         $ultimo = $fila['ultimo_dia_completo'];
         $racha = (int) $fila['racha_actual'];
@@ -92,6 +91,11 @@ class Streak
         if ($ultimo === null || ($ultimo !== $hoy && $ultimo !== $ayer)) {
             $racha = 0;
         }
+
+        $miembro = $this->buscarMiembro($miembros, $usuarioId);
+        $otroMiembro = $pareja['usuario_1_id'] === $usuarioId
+            ? $pareja['usuario_2_id']
+            : $pareja['usuario_1_id'];
 
         return [
             'pareja_id' => $parejaId,
@@ -102,13 +106,45 @@ class Streak
             'completado_hoy' => $completado,
             'yo_he_entrado' => in_array($usuarioId, $entradas, true),
             'pareja_ha_entrado' => in_array($otroMiembro, $entradas, true),
+            'miembros' => $miembros,
+            'mi_racha_actual' => $miembro['racha_actual'] ?? 0,
+            'mi_racha_maxima' => $miembro['racha_maxima'] ?? 0,
+            'mi_ultimo_cuidado' => $miembro['ultimo_cuidado'] ?? null,
+            'cuido_hoy' => $miembro['cuido_hoy'] ?? false,
         ];
     }
 
     /**
-     * Registra la entrada de hoy del usuario y avanza la racha si procede.
+     * Estado de cuidado de cada miembro, sin la racha compartida.
      *
-     * Es idempotente: repetir la entrada el mismo día no duplica nada. La fila
+     * @return array<string, mixed>
+     */
+    public function getCuidados(int $usuarioId): array
+    {
+        $pareja = $this->getPareja($usuarioId);
+        $hoy = $this->hoy();
+        $ayer = $this->ayer();
+
+        (new Plant($this->db))->sincronizar($pareja['id']);
+
+        $miembros = $this->getMiembros($pareja, $hoy, $ayer);
+        $miembro = $this->buscarMiembro($miembros, $usuarioId);
+
+        return [
+            'pareja_id' => $pareja['id'],
+            'fecha' => $hoy,
+            'miembros' => $miembros,
+            'mi_racha_actual' => $miembro['racha_actual'] ?? 0,
+            'mi_racha_maxima' => $miembro['racha_maxima'] ?? 0,
+            'mi_ultimo_cuidado' => $miembro['ultimo_cuidado'] ?? null,
+            'cuido_hoy' => $miembro['cuido_hoy'] ?? false,
+        ];
+    }
+
+    /**
+     * Registra el cuidado de hoy del usuario y avanza su racha individual.
+     *
+     * Es idempotente: repetir el cuidado el mismo día no duplica nada. La fila
      * de la pareja se bloquea para que dos peticiones simultáneas no sumen dos
      * veces el mismo día.
      *
@@ -136,6 +172,9 @@ class Streak
                 throw new ApiException('La pareja ya no existe.', 409);
             }
 
+            // La degradación se calcula con el último cuidado anterior a hoy.
+            (new Plant($this->db))->sincronizar($parejaId);
+
             $stmt = $this->db->prepare(
                 'INSERT IGNORE INTO pareja_streaks (pareja_id)
                  VALUES (:pareja_id)'
@@ -154,6 +193,11 @@ class Streak
 
             $registrada = $stmt->rowCount() > 0;
 
+            if ($registrada) {
+                // Solo crece la planta de quien cuida.
+                (new Plant($this->db))->registrarCuidado($parejaId, $usuarioId);
+            }
+
             $fila = $this->getFilaStreak($parejaId);
             $entradas = $this->getEntradas($parejaId, $hoy);
 
@@ -163,12 +207,6 @@ class Streak
             $ultimo = $fila['ultimo_dia_completo'];
 
             if ($completado && $ultimo !== $hoy) {
-                $plantModel = new Plant($this->db);
-
-                // La planta se sincroniza con el último día anterior antes de
-                // actualizar la racha, para aplicar rotura o reinicio una sola vez.
-                $plantModel->sincronizar($parejaId);
-
                 $racha = $ultimo === $ayer ? (int) $fila['racha_actual'] + 1 : 1;
                 $maxima = max((int) $fila['racha_maxima'], $racha);
 
@@ -186,8 +224,6 @@ class Streak
                 $stmt->bindValue(':pareja_id', $parejaId, PDO::PARAM_INT);
                 $stmt->execute();
 
-                $plantModel->registrarDiaCompletado($parejaId);
-
                 $completadoAhora = true;
             }
 
@@ -203,6 +239,7 @@ class Streak
         $estado = $this->getEstado($usuarioId);
         $estado['registrada'] = $registrada;
         $estado['completado_ahora'] = $completadoAhora;
+        $estado['cuidado_ahora'] = $registrada;
 
         return $estado;
     }
@@ -255,6 +292,139 @@ class Streak
         $stmt->execute();
 
         return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+    }
+
+    /**
+     * @param array{id: int, usuario_1_id: int, usuario_2_id: int} $pareja
+     * @return array<int, array<string, mixed>>
+     */
+    private function getMiembros(array $pareja, string $hoy, string $ayer): array
+    {
+        $nombres = $this->getNombres([$pareja['usuario_1_id'], $pareja['usuario_2_id']]);
+        $miembros = [];
+
+        foreach ([$pareja['usuario_1_id'], $pareja['usuario_2_id']] as $miembroId) {
+            $fechas = $this->getFechasUsuario($pareja['id'], $miembroId);
+            [$actual, $maxima] = $this->calcularRachas($fechas, $hoy, $ayer);
+            $ultimo = $fechas === [] ? null : $fechas[count($fechas) - 1];
+
+            $miembros[] = [
+                'usuario_id' => $miembroId,
+                'nombre' => $nombres[$miembroId] ?? '',
+                'racha_actual' => $actual,
+                'racha_maxima' => $maxima,
+                'ultimo_cuidado' => $ultimo,
+                'cuido_hoy' => in_array($hoy, $fechas, true),
+                'total_cuidados' => count($fechas),
+            ];
+        }
+
+        return $miembros;
+    }
+
+    /**
+     * Fechas de cuidado de un miembro, de la más antigua a la más reciente.
+     *
+     * @return array<int, string>
+     */
+    private function getFechasUsuario(int $parejaId, int $usuarioId): array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT DISTINCT fecha
+             FROM pareja_streak_checkins
+             WHERE pareja_id = :pareja_id AND usuario_id = :usuario_id
+             ORDER BY fecha ASC'
+        );
+        $stmt->bindValue(':pareja_id', $parejaId, PDO::PARAM_INT);
+        $stmt->bindValue(':usuario_id', $usuarioId, PDO::PARAM_INT);
+        $stmt->execute();
+
+        return array_map('strval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+    }
+
+    /**
+     * Calcula la racha actual y la máxima a partir de las fechas de cuidado.
+     *
+     * La racha actual sigue viva si el último cuidado fue hoy o ayer.
+     *
+     * @param array<int, string> $fechas
+     * @return array{0: int, 1: int}
+     */
+    private function calcularRachas(array $fechas, string $hoy, string $ayer): array
+    {
+        if ($fechas === []) {
+            return [0, 0];
+        }
+
+        $maxima = 1;
+        $actual = 1;
+
+        for ($i = 1; $i < count($fechas); $i++) {
+            if ($this->diferenciaDias($fechas[$i - 1], $fechas[$i]) === 1) {
+                $actual++;
+            } else {
+                $actual = 1;
+            }
+
+            $maxima = max($maxima, $actual);
+        }
+
+        $ultimo = $fechas[count($fechas) - 1];
+
+        if ($ultimo !== $hoy && $ultimo !== $ayer) {
+            $actual = 0;
+        }
+
+        return [$actual, $maxima];
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $miembros
+     * @return array<string, mixed>|null
+     */
+    private function buscarMiembro(array $miembros, int $usuarioId): ?array
+    {
+        foreach ($miembros as $miembro) {
+            if ((int) $miembro['usuario_id'] === $usuarioId) {
+                return $miembro;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param array<int, int> $usuarios
+     * @return array<int, string>
+     */
+    private function getNombres(array $usuarios): array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT id, nombre FROM usuarios WHERE id IN (:usuario1, :usuario2)'
+        );
+        $stmt->bindValue(':usuario1', $usuarios[0], PDO::PARAM_INT);
+        $stmt->bindValue(':usuario2', $usuarios[1], PDO::PARAM_INT);
+        $stmt->execute();
+
+        $nombres = [];
+
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $fila) {
+            $nombres[(int) $fila['id']] = (string) $fila['nombre'];
+        }
+
+        return $nombres;
+    }
+
+    private function diferenciaDias(string $desde, string $hasta): int
+    {
+        $inicio = DateTimeImmutable::createFromFormat('!Y-m-d', $desde);
+        $fin = DateTimeImmutable::createFromFormat('!Y-m-d', $hasta);
+
+        if ($inicio === false || $fin === false) {
+            return 0;
+        }
+
+        return (int) $inicio->diff($fin)->format('%a');
     }
 
     private function hoy(): string

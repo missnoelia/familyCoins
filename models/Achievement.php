@@ -24,10 +24,10 @@ class Achievement
      */
     public function getLogros(int $parejaId): array
     {
-        $rachaMaxima = $this->getRachaMaxima($parejaId);
+        $rachaMaxima = $this->getRachaIndividualMaxima($parejaId);
         $cuidados = $this->getTotalCheckins($parejaId);
         $diasJuntos = $this->getDiasCompletos($parejaId);
-        $coleccion = $this->getArticulosDistintos($parejaId);
+        $coleccion = $this->getArticulosInventario($parejaId);
 
         return [
             $this->logro(
@@ -95,20 +95,61 @@ class Achievement
         ];
     }
 
-    private function getRachaMaxima(int $parejaId): int
+    /**
+     * Racha individual más alta de la pareja.
+     *
+     * Se calcula a partir de los cuidados reales de cada persona para que el
+     * logro no dependa de la racha compartida.
+     */
+    private function getRachaIndividualMaxima(int $parejaId): int
     {
         $stmt = $this->db->prepare(
-            'SELECT racha_maxima
-             FROM pareja_streaks
+            'SELECT usuario_id, fecha
+             FROM pareja_streak_checkins
              WHERE pareja_id = :pareja_id
-             LIMIT 1'
+             ORDER BY usuario_id ASC, fecha ASC'
         );
         $stmt->bindValue(':pareja_id', $parejaId, PDO::PARAM_INT);
         $stmt->execute();
 
-        $valor = $stmt->fetchColumn();
+        $fechasPorUsuario = [];
 
-        return $valor === false ? 0 : (int) $valor;
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $fila) {
+            $fechasPorUsuario[(int) $fila['usuario_id']][] = (string) $fila['fecha'];
+        }
+
+        $maxima = 0;
+
+        foreach ($fechasPorUsuario as $fechas) {
+            $actual = 1;
+            $maximaUsuario = 1;
+
+            for ($i = 1; $i < count($fechas); $i++) {
+                if ($this->diferenciaDias($fechas[$i - 1], $fechas[$i]) === 1) {
+                    $actual++;
+                } else {
+                    $actual = 1;
+                }
+
+                $maximaUsuario = max($maximaUsuario, $actual);
+            }
+
+            $maxima = max($maxima, $maximaUsuario);
+        }
+
+        return $maxima;
+    }
+
+    private function diferenciaDias(string $desde, string $hasta): int
+    {
+        $inicio = DateTimeImmutable::createFromFormat('!Y-m-d', $desde);
+        $fin = DateTimeImmutable::createFromFormat('!Y-m-d', $hasta);
+
+        if ($inicio === false || $fin === false) {
+            return 0;
+        }
+
+        return (int) $inicio->diff($fin)->format('%a');
     }
 
     private function getTotalCheckins(int $parejaId): int
@@ -146,16 +187,14 @@ class Achievement
     }
 
     /**
-     * Artículos distintos comprados en la tienda que no acabaron rechazados
-     * ni cancelados.
+     * Artículos distintos que la pareja tiene en el inventario del jardín.
      */
-    private function getArticulosDistintos(int $parejaId): int
+    private function getArticulosInventario(int $parejaId): int
     {
         $stmt = $this->db->prepare(
-            "SELECT COUNT(DISTINCT item_id)
-             FROM pareja_tareas
-             WHERE pareja_id = :pareja_id
-               AND estado IN ('pendiente', 'cumplida')"
+            'SELECT COUNT(DISTINCT item_clave)
+             FROM pareja_inventario
+             WHERE pareja_id = :pareja_id'
         );
         $stmt->bindValue(':pareja_id', $parejaId, PDO::PARAM_INT);
         $stmt->execute();

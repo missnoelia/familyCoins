@@ -17,19 +17,12 @@ try {
     $db = api_db();
 
     $resultado = (new Plant($db))->elegir((int) $usuario['id'], $plantaId);
-    $coste = $resultado['coste'];
-
-    if ($coste > 0) {
-        $mensaje = 'Planta cambiada por ' . $coste . ' coins. La etapa y el progreso se conservan.';
-    } else {
-        $mensaje = 'Planta elegida correctamente.';
-    }
 
     api_responder(200, [
         'success' => true,
-        'message' => $mensaje,
+        'message' => 'Planta elegida correctamente. La etapa y el progreso se conservan.',
         'data' => $resultado['estado'],
-        'coste' => $coste,
+        'coste' => 0,
     ]);
 } catch (PDOException $e) {
     error_log('FamilyCoins planta_elegir: ' . $e->getMessage());

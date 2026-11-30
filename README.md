@@ -15,13 +15,21 @@ Proyecto 2 del ciclo DAW.
 - Recargas de coins.
 - Saldos individuales y conjunto de la pareja.
 - Estadísticas por mes, trimestre o año.
-- Racha compartida: el día cuenta cuando entran los dos miembros.
-- Dos plantas, una por cada miembro, que crecen con la racha y se degradan si se
-  rompe.
+- Racha individual por persona y racha compartida cuando los dos cuidan el mismo
+  día.
+- Dos plantas, una por cada miembro, que crecen solo con los cuidados de su
+  dueño y se degradan o reinician si deja de cuidarlas.
+- Tienda del jardín con nueve plantas (tres gratuitas y seis de pago) y cuatro
+  adornos, con inventario compartido por la pareja. Solo paga quien compra y
+  cambiar de planta es gratis.
 - Tienda de pareja con recompensas, permisos y tareas confirmadas.
-- Bonos automáticos de cumpleaños y aniversario.
+- Bonos automáticos de cumpleaños y aniversario; el aniversario guarda fecha y
+  título.
 - Recuerdos compartidos de la pareja.
-- Logros calculados con datos reales (primer cuidado, rachas y colección).
+- Logros calculados con datos reales (primer cuidado, rachas individuales,
+  equipo y colección del jardín).
+- Panel agregado y endpoint de movimientos para que un frontend nuevo consuma la
+  API sin replicar reglas de negocio.
 - Panel de administración de usuarios, parejas, eventos y recargas.
 
 ## Tecnologías
@@ -39,12 +47,14 @@ Los pasos completos están en [INSTALL.md](INSTALL.md).
 2. Arranca **Apache** y **MySQL** desde XAMPP.
 3. Crea `familycoins` y `familycoins_test` en phpMyAdmin con cotejamiento
    `utf8mb4_unicode_ci`.
-4. Importa `db/schema.sql` en las dos bases de datos.
+4. Importa `db/schema.sql` en las dos bases de datos. Si ya tenías una base con
+   el esquema anterior, aplica `db/migrations/2026_11_29_jardin.sql` en su lugar.
 5. Abre `http://localhost/familyCoins/api/health.php`.
 
 La conexión usa por defecto `127.0.0.1:3306`, usuario `root` y contraseña vacía,
 y se puede ajustar con las variables de entorno `DB_HOST`, `DB_PORT`, `DB_NAME`,
-`DB_USER` y `DB_PASS`.
+`DB_USER` y `DB_PASS`. La API es la única fuente de verdad: el frontend nuevo
+solo necesita la cookie de sesión y los endpoints de [API.md](API.md).
 
 ## Pruebas
 
@@ -57,7 +67,7 @@ $env:TEST_BASE_URL = "http://127.0.0.1:8099"
 C:\xampp\php\php.exe tests\security_smoke.php
 ```
 
-Resultado esperado: **160 pruebas de modelos** y **175 pruebas HTTP**, sin
+Resultado esperado: **169 pruebas de modelos** y **215 pruebas HTTP**, sin
 fallos.
 
 ## Documentación
@@ -78,7 +88,7 @@ familyCoins/
 ├── config/           # Arranque común y conexión a la base de datos
 ├── controllers/      # Lógica de las pantallas
 ├── css/              # Estilos
-├── db/               # Esquema SQL
+├── db/               # Esquema SQL y migraciones
 ├── js/               # JavaScript del frontend
 ├── models/           # Acceso a datos y reglas de negocio
 ├── tests/            # Pruebas de modelos y HTTP

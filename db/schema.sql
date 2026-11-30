@@ -20,6 +20,7 @@ CREATE TABLE parejas (
     usuario_1_id INTEGER NOT NULL UNIQUE REFERENCES usuarios(id),
     usuario_2_id INTEGER NOT NULL UNIQUE REFERENCES usuarios(id),
     fecha_aniversario DATE,                        -- aniversario de la pareja
+    titulo_aniversario VARCHAR(100),               -- título de la fecha especial
     created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CHECK (usuario_1_id <> usuario_2_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -58,6 +59,18 @@ CREATE TABLE pareja_plantas (
     PRIMARY KEY (pareja_id, usuario_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Catálogo del jardín: plantas de pago y adornos. Las plantas gratuitas no se
+-- compran, pero también se listan para que el catálogo de plantas sea único.
+CREATE TABLE jardin_items (
+    clave       VARCHAR(40) PRIMARY KEY,
+    tipo        VARCHAR(20) NOT NULL CHECK (tipo IN ('planta', 'decoracion')),
+    nombre      VARCHAR(100) NOT NULL,
+    descripcion VARCHAR(255),
+    emoji       VARCHAR(16) NOT NULL,
+    precio      INTEGER NOT NULL DEFAULT 0 CHECK (precio >= 0),
+    activo      BOOLEAN NOT NULL DEFAULT TRUE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE predefinidos (
     id         INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     usuario_id INTEGER NOT NULL REFERENCES usuarios(id),
@@ -77,7 +90,7 @@ CREATE TABLE eventos (
     coste            INTEGER NOT NULL,
     efecto           VARCHAR(255) NOT NULL,
     origen           VARCHAR(20) NOT NULL DEFAULT 'manual'
-                     CHECK (origen IN ('manual', 'tienda', 'tarea', 'bono', 'planta')),
+                     CHECK (origen IN ('manual', 'tienda', 'tarea', 'bono', 'planta', 'jardin')),
     anulado          BOOLEAN NOT NULL DEFAULT FALSE,
     created_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -92,6 +105,19 @@ CREATE TABLE pareja_planta_cambios (
     evento_id      INTEGER UNIQUE REFERENCES eventos(id),
     created_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE pareja_inventario (
+    id              INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    pareja_id       INTEGER NOT NULL REFERENCES parejas(id) ON DELETE CASCADE,
+    item_clave      VARCHAR(40) NOT NULL REFERENCES jardin_items(clave),
+    comprado_por_id INTEGER NOT NULL REFERENCES usuarios(id),
+    evento_id       INTEGER UNIQUE REFERENCES eventos(id),
+    created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (pareja_id, item_clave)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE INDEX idx_pareja_inventario_pareja
+    ON pareja_inventario (pareja_id, created_at);
 
 CREATE TABLE tienda_items (
     id            INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -206,6 +232,24 @@ INSERT INTO tienda_items (clave, tipo, nombre, descripcion, coste, creado_por_id
 ('dia_sin_pantallas', 'permiso',    'Día sin pantallas',      'Un día sin pantallas para los dos',                     35, NULL),
 ('ayuda_extra',       'ganancia',   'Ayuda extra en casa',    'Gana coins por una ayuda extra aprobada por tu pareja',  25, NULL),
 ('premio_sorpresa',   'ganancia',   'Premio sorpresa',        'Tu pareja te premia con coins por un detalle',          50, NULL)
+ON DUPLICATE KEY UPDATE clave = clave;
+
+-- JARDÍN: plantas de la demo + dos especies extra y adornos.
+-- Las plantas con precio 0 están disponibles desde el principio.
+INSERT INTO jardin_items (clave, tipo, nombre, descripcion, emoji, precio) VALUES
+('tulip',      'planta',     'Tulipán',   'Alegre y delicado',                        '🌷', 0),
+('sunflower',  'planta',     'Girasol',   'Siempre busca la luz',                     '🌻', 35),
+('monstera',   'planta',     'Monstera',  'Verde y resistente',                       '🪴', 0),
+('cactus',     'planta',     'Cactus',    'Pequeño pero fuerte',                      '🌵', 25),
+('rose',       'planta',     'Rosal',     'Un clásico del jardín',                    '🌹', 45),
+('cherry',     'planta',     'Cerezo',    'Florece en primavera',                     '🌸', 60),
+('seedling',   'planta',     'Brote',     'Todo empieza aquí',                        '🌱', 0),
+('helecho',    'planta',     'Helecho',   'Verde y tranquilo, prospera con cuidados', '🌿', 30),
+('suculenta',  'planta',     'Suculenta', 'Pequeña pero llena de vida',               '🪷', 20),
+('flower-pot', 'decoracion', 'Maceta bonita', 'Una maceta para decorar vuestro jardín', '🪴', 20),
+('butterfly',  'decoracion', 'Mariposa',  'Una visitante para vuestro jardín',        '🦋', 15),
+('rainbow',    'decoracion', 'Arcoíris',  'Un toque de color',                        '🌈', 30),
+('fountain',   'decoracion', 'Fuente',    'Una fuente para vuestro rincón verde',     '⛲', 50)
 ON DUPLICATE KEY UPDATE clave = clave;
 
 -- EVENTOS (predefinido_id NULL = evento libre)

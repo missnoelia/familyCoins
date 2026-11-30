@@ -49,7 +49,7 @@ try {
 
     if ($pareja !== null) {
         try {
-            $streak = (new Streak($db))->registrarEntrada($id);
+            $streak = (new Streak($db))->getEstado($id);
         } catch (Throwable $e) {
             error_log('FamilyCoins check_login racha: ' . $e->getMessage());
         }
