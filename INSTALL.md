@@ -132,14 +132,14 @@ Las pruebas **vacían las tablas**, así que solo deben apuntar a
 `familycoins_test`. Los scripts abortan si el nombre de la base de datos no
 contiene `test`.
 
-### Pruebas de modelos (169)
+### Pruebas de modelos (190)
 
 ```powershell
 $env:DB_NAME = "familycoins_test"
 C:\xampp\php\php.exe tests\models_test.php
 ```
 
-### Pruebas HTTP (215)
+### Pruebas HTTP (225)
 
 Primero arranca el servidor integrado de PHP (o usa Apache) y después:
 
@@ -155,8 +155,8 @@ Con Apache, cambia `TEST_BASE_URL` por la URL correspondiente, por ejemplo
 Resultado esperado:
 
 ```
-Pruebas: 169  Fallos: 0
-Pruebas: 215  Fallos: 0
+Pruebas: 190  Fallos: 0
+Pruebas: 225  Fallos: 0
 ```
 
 ## 6. Comprobar la instalación en phpMyAdmin

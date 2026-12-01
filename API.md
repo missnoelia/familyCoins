@@ -1179,7 +1179,8 @@ Devuelve los eventos del usuario y de su pareja. Admite estos parámetros GET:
 
 | Parámetro | Descripción |
 |---|---|
-| `usuario_id` | Filtrar por persona (solo el usuario o su pareja) |
+| `usuario_id` | Filtrar por titular (solo el usuario o su pareja) |
+| `afectado_id` | Filtrar por la persona a la que afecta el saldo (solo el usuario o su pareja) |
 | `efecto` | `resta` o `suma` |
 | `desde` | Fecha inicial `YYYY-MM-DD` |
 | `hasta` | Fecha final `YYYY-MM-DD` |
@@ -1194,6 +1195,17 @@ máximo 200). La respuesta incluye `meta.total` con el total de eventos que
 cumplen los filtros, además de `pagina`, `limite` y `paginas`.
 
 Cada evento incluye además `usuario_nombre` y `registrado_por_nombre`.
+
+El campo `usuario_id` identifica al **titular** del evento. Para saber a quién
+afecta realmente el saldo se incluyen:
+
+- `beneficiario_id`: en un evento `resta` es el titular; en un evento `suma` es
+  la pareja del titular.
+- `beneficiario_nombre`: nombre de esa persona.
+
+Por eso `usuario_id` filtra por titular y `afectado_id` filtra por beneficiario.
+Para mostrar “movimientos de una persona” en el frontend conviene usar
+`afectado_id`.
 
 El campo `origen` identifica quién generó el movimiento:
 
@@ -1226,7 +1238,9 @@ pueden modificar ni anular desde los endpoints del historial.
             "anulado": false,
             "created_at": "2026-11-06 20:15:00",
             "usuario_nombre": "Alex",
-            "registrado_por_nombre": "Daria"
+            "registrado_por_nombre": "Daria",
+            "beneficiario_id": 2,
+            "beneficiario_nombre": "Alex"
         }
     ],
     "meta": {
@@ -1409,7 +1423,12 @@ Estadísticas de la pareja agrupadas por periodo. Requiere sesión y pareja.
 | `granularidad` | `mes` (por defecto), `trimestre` o `año` (también `ano`) |
 | `desde` | Fecha inicial `YYYY-MM-DD` |
 | `hasta` | Fecha final `YYYY-MM-DD` |
-| `usuario_id` | Limitar a un miembro de la pareja |
+| `usuario_id` | Limitar por titular a un miembro de la pareja |
+| `afectado_id` | Limitar por beneficiario a un miembro de la pareja |
+
+Cada periodo incluye `por_usuario`, un array con el desglose real por persona:
+`usuario_id`, `nombre`, `suma`, `resta` y `neto`. En un evento `suma` el importe
+se atribuye a la pareja del titular, igual que en el saldo.
 
 Si se omite `desde`, se usan los últimos 12 meses, 8 trimestres o 5 años según
 la granularidad. El rango máximo es de 120 periodos. Los periodos sin datos se
@@ -1429,7 +1448,23 @@ devuelven a cero.
             "total_suma": 15,
             "neto": -5,
             "recargas": 50,
-            "variacion": 45
+            "variacion": 45,
+            "por_usuario": [
+                {
+                    "usuario_id": 1,
+                    "nombre": "Daria",
+                    "suma": 10,
+                    "resta": 20,
+                    "neto": -10
+                },
+                {
+                    "usuario_id": 2,
+                    "nombre": "Alex",
+                    "suma": 5,
+                    "resta": 0,
+                    "neto": 5
+                }
+            ]
         }
     ],
     "meta": {
@@ -1441,7 +1476,8 @@ devuelven a cero.
         "total_resta": 20,
         "total_suma": 15,
         "total_recargas": 50,
-        "usuario_id": null
+        "usuario_id": null,
+        "afectado_id": null
     }
 }
 ```
@@ -1774,8 +1810,10 @@ manualmente el titular del evento.
 - En un gasto, el saldo del destinatario debe alcanzar el importe; si no, `409`.
 - En un ingreso, el evento se guarda con la pareja del beneficiario como titular
   para que las coins lleguen a la persona elegida.
-- Devuelve `201` con `id`, `usuario_id`, `titular_id`, `nombre`, `fecha`,
-  `coste`, `efecto`, `tipo`, `origen: manual`, `anulado` y `saldo_destino`.
+- Devuelve `201` con `id`, `usuario_id`, `beneficiario_id`, `titular_id`, `nombre`,
+  `fecha`, `coste`, `efecto`, `tipo`, `origen: manual`, `anulado` y
+  `saldo_destino`. En esta respuesta `usuario_id` y `beneficiario_id` son la
+  persona a la que se acredita o descuenta el importe.
 
 ## 20. Seguridad y control de acceso
 

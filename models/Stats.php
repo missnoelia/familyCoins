@@ -40,7 +40,8 @@ class Stats
         string $granularidad = 'mes',
         ?string $desde = null,
         ?string $hasta = null,
-        ?int $usuarioFiltro = null
+        ?int $usuarioFiltro = null,
+        ?int $afectadoFiltro = null
     ): array {
         $granularidad = self::normalizarGranularidad($granularidad);
         [$desde, $hasta, $periodos] = $this->prepararPeriodos($granularidad, $desde, $hasta);
@@ -49,6 +50,10 @@ class Stats
 
         if ($usuarioFiltro !== null) {
             $filtros['usuario_id'] = $usuarioFiltro;
+        }
+
+        if ($afectadoFiltro !== null) {
+            $filtros['afectado_id'] = $afectadoFiltro;
         }
 
         $eventos = (new Event($this->db))->getAll($usuarioId, $filtros);
@@ -99,7 +104,7 @@ class Stats
         }
 
         $stmt = $this->db->prepare(
-            'SELECT e.fecha, e.coste, e.efecto, e.anulado
+            'SELECT e.usuario_id, e.fecha, e.coste, e.efecto, e.anulado
              FROM eventos e
              WHERE e.fecha >= :desde AND e.fecha <= :hasta' . $filtros
         );
@@ -109,7 +114,9 @@ class Stats
         }
 
         $stmt->execute();
-        $eventos = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $eventos = (new Event($this->db))->anotarBeneficiario(
+            $stmt->fetchAll(PDO::FETCH_ASSOC)
+        );
 
         $parametros = [':desde' => $desde, ':hasta' => $hasta];
         $filtros = '';
@@ -178,6 +185,7 @@ class Stats
                 'neto' => 0,
                 'recargas' => 0,
                 'variacion' => 0,
+                'por_usuario' => [],
             ];
         }
 
@@ -204,6 +212,7 @@ class Stats
 
             $coste = (int) $evento['coste'];
             $efecto = strtolower((string) $evento['efecto']);
+            $beneficiarioId = (int) ($evento['beneficiario_id'] ?? $evento['usuario_id'] ?? 0);
 
             $buckets[$clave]['eventos']++;
 
@@ -211,6 +220,24 @@ class Stats
                 $buckets[$clave]['total_resta'] += $coste;
             } elseif ($efecto === 'suma') {
                 $buckets[$clave]['total_suma'] += $coste;
+            }
+
+            if ($beneficiarioId > 0) {
+                if (!isset($buckets[$clave]['por_usuario'][$beneficiarioId])) {
+                    $buckets[$clave]['por_usuario'][$beneficiarioId] = [
+                        'usuario_id' => $beneficiarioId,
+                        'nombre' => (string) ($evento['beneficiario_nombre'] ?? ''),
+                        'suma' => 0,
+                        'resta' => 0,
+                        'neto' => 0,
+                    ];
+                }
+
+                if ($efecto === 'resta') {
+                    $buckets[$clave]['por_usuario'][$beneficiarioId]['resta'] += $coste;
+                } elseif ($efecto === 'suma') {
+                    $buckets[$clave]['por_usuario'][$beneficiarioId]['suma'] += $coste;
+                }
             }
         }
 
@@ -249,6 +276,15 @@ class Stats
             $totales['total_resta'] += $bucket['total_resta'];
             $totales['total_suma'] += $bucket['total_suma'];
             $totales['total_recargas'] += $bucket['recargas'];
+
+            foreach ($bucket['por_usuario'] as &$porUsuario) {
+                $porUsuario['neto'] = $porUsuario['suma'] - $porUsuario['resta'];
+            }
+
+            unset($porUsuario);
+
+            ksort($bucket['por_usuario']);
+            $bucket['por_usuario'] = array_values($bucket['por_usuario']);
         }
 
         unset($bucket);

@@ -34,6 +34,20 @@ try {
         $filtros['usuario_id'] = $filtroUsuario;
     }
 
+    if (isset($_GET['afectado_id']) && $_GET['afectado_id'] !== '') {
+        $filtroAfectado = api_entero_positivo($_GET['afectado_id']);
+
+        if ($filtroAfectado === null) {
+            api_error(400, 'La persona del filtro no es válida.');
+        }
+
+        if (!in_array($filtroAfectado, $usuariosPermitidos, true)) {
+            api_error(403, 'No puedes consultar eventos de esa persona.');
+        }
+
+        $filtros['afectado_id'] = $filtroAfectado;
+    }
+
     if (isset($_GET['efecto']) && $_GET['efecto'] !== '') {
         $efecto = strtolower(api_texto($_GET['efecto'], 10));
 

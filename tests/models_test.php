@@ -223,6 +223,63 @@ try {
     comprobar('pertenecePareja acepta a la pareja', $eventModel->pertenecePareja((int) $u1, (int) $u2));
     comprobar('pertenecePareja rechaza a terceros', !$eventModel->pertenecePareja((int) $u1, (int) $u3));
 
+    $eventosPareja = $eventModel->getAll((int) $u1);
+    $eventosPorId = [];
+
+    foreach ($eventosPareja as $evento) {
+        $eventosPorId[(int) $evento['id']] = $evento;
+    }
+
+    comprobarIgual(
+        'un gasto tiene como beneficiario al titular',
+        (int) $u1,
+        (int) $eventosPorId[$eventoResta]['beneficiario_id']
+    );
+    comprobarIgual(
+        'un ingreso acredita a la pareja del titular',
+        (int) $u1,
+        (int) $eventosPorId[$eventoSuma]['beneficiario_id']
+    );
+    comprobarIgual(
+        'el nombre del beneficiario del ingreso es la pareja',
+        'Daria',
+        $eventosPorId[$eventoSuma]['beneficiario_nombre']
+    );
+    comprobarIgual(
+        'un ingreso del titular acredita a su pareja',
+        (int) $u2,
+        (int) $eventosPorId[$eventoSuma2]['beneficiario_id']
+    );
+
+    $eventoDetalle = $eventModel->getById($eventoSuma);
+    comprobarIgual(
+        'evento_get también resuelve el beneficiario',
+        (int) $u1,
+        (int) $eventoDetalle['beneficiario_id']
+    );
+
+    $eventosDaria = $eventModel->getAll((int) $u1, [
+        'afectado_id' => (int) $u1,
+        'anulado' => false,
+    ]);
+    $idsDaria = array_map(
+        static fn (array $evento): int => (int) $evento['id'],
+        $eventosDaria
+    );
+
+    comprobar(
+        'el filtro por beneficiario incluye sus gastos',
+        in_array($eventoResta, $idsDaria, true)
+    );
+    comprobar(
+        'el filtro por beneficiario incluye ingresos recibidos',
+        in_array($eventoSuma, $idsDaria, true)
+    );
+    comprobar(
+        'el filtro por beneficiario excluye ingresos de la pareja',
+        !in_array($eventoSuma2, $idsDaria, true)
+    );
+
     echo "\n== Saldos ==\n";
 
     $saldos = $balanceModel->getSaldos((int) $u1);
@@ -264,6 +321,21 @@ try {
     comprobarIgual('variación de noviembre', 45, $noviembre['variacion']);
     comprobarIgual('total de eventos', 3, $stats['meta']['total_eventos']);
 
+    $noviembrePorUsuario = [];
+
+    foreach ($noviembre['por_usuario'] as $fila) {
+        $noviembrePorUsuario[(int) $fila['usuario_id']] = $fila;
+    }
+
+    comprobar('el desglose por persona incluye a Daria', isset($noviembrePorUsuario[$u1]));
+    comprobar('el desglose por persona incluye a Alex', isset($noviembrePorUsuario[$u2]));
+    comprobarIgual('Daria recibe la suma de Alex', 10, $noviembrePorUsuario[$u1]['suma']);
+    comprobarIgual('Daria paga su gasto', 20, $noviembrePorUsuario[$u1]['resta']);
+    comprobarIgual('el neto de Daria es -10', -10, $noviembrePorUsuario[$u1]['neto']);
+    comprobarIgual('Alex recibe la suma de Daria', 5, $noviembrePorUsuario[$u2]['suma']);
+    comprobarIgual('Alex no tiene gastos', 0, $noviembrePorUsuario[$u2]['resta']);
+    comprobarIgual('el neto de Alex es 5', 5, $noviembrePorUsuario[$u2]['neto']);
+
     $statsU2 = $statsModel->getEstadisticas((int) $u1, 'mes', '2026-01-01', '2026-12-31', (int) $u2);
     $noviembreU2 = array_values(array_filter(
         $statsU2['data'],
@@ -273,9 +345,50 @@ try {
     comprobarIgual('suma de Alex en noviembre', 10, $noviembreU2['total_suma']);
     comprobarIgual('recargas de Alex en noviembre', 0, $noviembreU2['recargas']);
 
+    $statsAfectadoU2 = $statsModel->getEstadisticas(
+        (int) $u1,
+        'mes',
+        '2026-01-01',
+        '2026-12-31',
+        null,
+        (int) $u2
+    );
+    $noviembreAfectadoU2 = array_values(array_filter(
+        $statsAfectadoU2['data'],
+        static fn (array $periodo): bool => $periodo['periodo'] === '2026-11'
+    ))[0];
+    comprobarIgual(
+        'el filtro por beneficiario limita los eventos',
+        1,
+        $noviembreAfectadoU2['eventos']
+    );
+    comprobarIgual(
+        'el filtro por beneficiario deja solo su suma',
+        5,
+        $noviembreAfectadoU2['total_suma']
+    );
+    comprobarIgual(
+        'el filtro por beneficiario no incluye gastos ajenos',
+        0,
+        $noviembreAfectadoU2['total_resta']
+    );
+
     $global = $statsModel->getEstadisticasGlobales('trimestre', '2026-01-01', '2026-12-31');
     comprobarIgual('se generan 4 trimestres', 4, count($global['data']));
     comprobarIgual('total global de eventos', 3, $global['meta']['total_eventos']);
+
+    $trimestreGlobal = array_values(array_filter(
+        $global['data'],
+        static fn (array $periodo): bool => $periodo['periodo'] === '2026-T4'
+    ))[0];
+    $globalPorUsuario = [];
+
+    foreach ($trimestreGlobal['por_usuario'] as $fila) {
+        $globalPorUsuario[(int) $fila['usuario_id']] = $fila;
+    }
+
+    comprobarIgual('el desglose global incluye la suma de Daria', 10, $globalPorUsuario[$u1]['suma']);
+    comprobarIgual('el desglose global incluye la suma de Alex', 5, $globalPorUsuario[$u2]['suma']);
 
     echo "\n== Administración ==\n";
 

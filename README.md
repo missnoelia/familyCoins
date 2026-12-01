@@ -67,7 +67,7 @@ $env:TEST_BASE_URL = "http://127.0.0.1:8099"
 C:\xampp\php\php.exe tests\security_smoke.php
 ```
 
-Resultado esperado: **169 pruebas de modelos** y **215 pruebas HTTP**, sin
+Resultado esperado: **190 pruebas de modelos** y **225 pruebas HTTP**, sin
 fallos.
 
 ## Documentación

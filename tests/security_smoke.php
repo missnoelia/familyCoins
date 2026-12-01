@@ -420,6 +420,45 @@ try {
     echo "\n== Validación de estadísticas ==\n";
 
     esperarEstado('stats válidas', 200, http('GET', '/api/stats.php?granularidad=mes', null, 'daria'));
+
+    $statsAfectado = http(
+        'GET',
+        '/api/stats.php?granularidad=mes&afectado_id=' . $id2,
+        null,
+        'daria'
+    );
+    esperarEstado('stats filtradas por beneficiario', 200, $statsAfectado);
+    comprobarIgual(
+        'las stats devuelven el beneficiario',
+        $id2,
+        (int) datos($statsAfectado, 'meta.afectado_id')
+    );
+
+    $periodoConDatos = null;
+
+    foreach ((array) datos($statsAfectado, 'data') as $periodo) {
+        if ((int) $periodo['eventos'] > 0) {
+            $periodoConDatos = $periodo;
+            break;
+        }
+    }
+
+    comprobar('las stats filtradas traen un periodo con datos', $periodoConDatos !== null);
+    $desgloseAfectado = $periodoConDatos['por_usuario'] ?? [];
+    comprobar('el periodo incluye el desglose por persona', $desgloseAfectado !== []);
+    comprobarIgual(
+        'el desglose usa al beneficiario',
+        $id2,
+        (int) ($desgloseAfectado[0]['usuario_id'] ?? 0)
+    );
+
+    esperarEstado('no se pueden consultar stats de un tercero', 403, http(
+        'GET',
+        '/api/stats.php?afectado_id=' . $id3,
+        null,
+        'daria'
+    ));
+
     esperarEstado('granularidad inválida devuelve 400', 400, http(
         'GET',
         '/api/stats.php?granularidad=diaria',
@@ -1101,6 +1140,36 @@ try {
     esperarEstado('el historial paginado responde 200', 200, $eventosPaginados);
     comprobar('el historial conserva el total', (int) datos($eventosPaginados, 'meta.total') >= 1);
     comprobarIgual('el historial respeta el límite', 1, count((array) datos($eventosPaginados, 'data')));
+
+    $eventosAfectados = http(
+        'GET',
+        '/api/eventos_list.php?afectado_id=' . $id1 . '&limite=200',
+        null,
+        'daria'
+    );
+    esperarEstado('el historial filtrado por beneficiario responde 200', 200, $eventosAfectados);
+
+    $soloBeneficiario = true;
+    $conNombre = false;
+
+    foreach ((array) datos($eventosAfectados, 'data') as $evento) {
+        if ((int) ($evento['beneficiario_id'] ?? 0) !== $id1) {
+            $soloBeneficiario = false;
+        }
+
+        if (($evento['beneficiario_nombre'] ?? '') === 'Daria') {
+            $conNombre = true;
+        }
+    }
+
+    comprobar('el historial filtrado solo muestra al beneficiario', $soloBeneficiario);
+    comprobar('el historial resuelve el nombre del beneficiario', $conNombre);
+    esperarEstado('no se puede filtrar el historial por un tercero', 403, http(
+        'GET',
+        '/api/eventos_list.php?afectado_id=' . $idAdmin,
+        null,
+        'daria'
+    ));
 
     echo "\n== Protección de eventos del sistema ==\n";
 
