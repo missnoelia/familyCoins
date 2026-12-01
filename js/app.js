@@ -1,437 +1,460 @@
+/* FamilyCoins Front-End: aplicación conectada a API PHP/MySQL */
+const API='./api/';
+const $=s=>document.querySelector(s);
+const $$=s=>[...document.querySelectorAll(s)];
 
-import { loadState, saveState, dateISO } from "./storage.js";
+let dash=null,events=[],gardenState=null,plantData=null,
+achievements=[],chart=null,selectedPlant=null,selectedPersonId=null;
 
-import { PLANTS } from "./plants.js";
+const dateISO=()=>{
+ const d=new Date();
+ return new Date(d.getTime()-d.getTimezoneOffset()*60000)
+ .toISOString().slice(0,10);
+};
 
-import {
-  careTogether,
-  renderGarden
-} from "./garden.js";
+const money=n=>Number(n||0).toLocaleString('es-ES');
+const put=(s,v)=>{
+ const e=$(s);
+ if(e)e.textContent=v??'—';
+};
 
-import {
-  renderShop,
-  buyItem
-} from "./shop.js";
+async function api(path,opts={}){
+ const r=await fetch(API+path,{
+  credentials:'include',
+  headers:{'Content-Type':'application/json'},
+  ...opts
+ });
+ let j={};
+ try{j=await r.json()}catch{}
+ if(!r.ok||j.success===false)
+  throw Error(j.message||`HTTP ${r.status}`);
+ return j;
+}
 
-import { renderAchievements } from "./achievements.js";
-import { renderMemories } from "./memories.js";
-import { renderChart } from "./charts.js";
+function toast(m){
+ const e=$('#toast');
+ if(!e){alert(m);return}
+ e.textContent=m;
+ e.classList.add('show');
+ setTimeout(()=>e.classList.remove('show'),2600);
+}
 
-document.addEventListener("DOMContentLoaded", () => {
-  let state = loadState();
-  let selectedPlant = null;
-  let selectedPerson = "me";
+const me=()=>dash?.usuario||{};
+const partner=()=>dash?.pareja||{};
+const uid=p=>Number(p?.id??p?.usuario_id??p?.user_id);
 
-  const $ = selector => document.querySelector(selector);
-  const $$ = selector => document.querySelectorAll(selector);
+function saldo(id){
+ return (dash?.saldos?.usuarios||[])
+ .find(x=>Number(x.usuario_id)===id)?.saldo||0;
+}
 
-  function persist() {
-    saveState(state);
+function streak(id){
+ const arr=dash?.streak?.miembros||dash?.cuidados?.miembros||[];
+ return arr.find(x=>Number(x.usuario_id??x.id)===id)||{};
+}
+
+function plant(id){
+ return plantData?.plantas?.find(x=>Number(x.usuario_id)===id)?.planta||
+ (id===uid(me())?plantData?.mi_planta:null)||{};
+}
+
+function renderDash(){
+ let a=me(),b=partner(),ida=uid(a),idb=uid(b);
+
+ put('#name-me',a.nombre||a.name||'Tú');
+ put('#name-partner',b.nombre||b.name||'Tu pareja');
+
+ put('#balance-me',money(saldo(ida)));
+ put('#balance-partner',money(saldo(idb)));
+
+ let total=Number(dash?.saldos?.saldo_conjunto??saldo(ida)+saldo(idb));
+ put('#total-balance',money(total));
+ put('#shop-wallet',money(total));
+
+ let sa=streak(ida),sb=streak(idb);
+ put('#streak-me',`${sa.racha_actual??sa.mi_racha_actual??sa.dias??0} días`);
+ put('#streak-partner',`${sb.racha_actual??sb.mi_racha_actual??sb.dias??0} días`);
+
+ let pa=plant(ida),pb=plant(idb);
+ put('#plant-me',pa.emoji||pa.icono||'🌱');
+ put('#plant-partner',pb.emoji||pb.icono||'🌱');
+
+ put('#species-me',pa.nombre||pa.nombre_planta||'Planta');
+ put('#species-partner',pb.nombre||pb.nombre_planta||'Planta');
+
+ put('#level-me',`Nivel ${pa.nivel||1}`);
+ put('#level-partner',`Nivel ${pb.nivel||1}`);
+
+ put('#shared-streak',`${dash?.streak?.racha_actual||0} días cuidando juntos`);
+ put('#shared-count',`${dash?.streak?.racha_actual||0} días`);
+ put('#event-count',String(events.length));
+
+ let f=$('#event-form')?.elements?.person;
+ if(f&&f.options.length>1){
+  f.options[0].text=a.nombre||'Yo';
+  f.options[1].text=b.nombre||'Pareja';
+ }
+
+ let fp=$('#filter-person');
+ if(fp&&fp.options.length>2){
+  fp.options[1].text=a.nombre||'Yo';
+  fp.options[2].text=b.nombre||'Pareja';
+ }
+}
+
+function normalize(e){
+ return{
+  title:e.nombre||e.titulo||'Movimiento',
+  date:e.fecha||dateISO(),
+  amount:Number(e.coste??e.amount??0),
+  userId:Number(e.usuario_id),
+  effect:e.efecto||e.type||'resta'
+ };
+}
+
+function renderEvents(){
+ let h=$('#event-list');
+ if(!h)return;
+ h.replaceChildren();
+
+ let search=($('#search-events')?.value||'').toLowerCase();
+ let pf=$('#filter-person')?.value||'all';
+ let tf=$('#filter-type')?.value||'all';
+ let a=uid(me()),b=uid(partner());
+
+ let rows=events.map(normalize)
+ .filter(e=>e.title.toLowerCase().includes(search))
+ .filter(e=>pf==='all'||pf===(e.userId===a?'me':e.userId===b?'partner':''))
+ .filter(e=>tf==='all'||tf===e.effect)
+ .sort((x,y)=>y.date.localeCompare(x.date));
+
+ if($('#events-empty'))$('#events-empty').hidden=rows.length>0;
+
+ rows.forEach(e=>{
+  let row=document.createElement('article');
+  row.className='event-item';
+
+  let t=document.createElement('b');
+  t.textContent=e.title;
+
+  let who=document.createElement('small');
+  who.textContent=`${e.userId===a?(me().nombre||'Tú'):(partner().nombre||'Pareja')} · ${new Date(e.date+'T12:00:00').toLocaleDateString('es-ES')}`;
+
+  let amt=document.createElement('strong');
+  amt.textContent=`${e.effect==='suma'?'+':'−'}${money(e.amount)} FamilyCoins`;
+  amt.className=e.effect==='suma'?'income':'expense';
+
+  row.append(t,who,amt);
+  h.append(row);
+ });
+}
+
+function renderShop(){
+ let h=$('#shop-grid');
+ if(!h)return;
+ h.replaceChildren();
+
+ let items=gardenState?.catalogo||[];
+
+ items.forEach(it=>{
+  let key=it.clave;
+  if(!key)return;
+
+  let card=document.createElement('article');
+  card.className='shop-item';
+
+  let title=document.createElement('h3');
+  title.textContent=it.nombre||key;
+
+  let desc=document.createElement('p');
+  desc.textContent=it.descripcion||'';
+
+  let btn=document.createElement('button');
+  btn.type='button';
+  btn.className='button button-soft';
+  btn.dataset.buyItem=key;
+  btn.textContent=it.comprado?'Comprado':`${money(it.precio)} FamilyCoins`;
+  btn.disabled=!!it.comprado||it.comprable===false;
+
+  card.append(title,desc,btn);
+  h.append(card);
+ });
+}
+
+function renderPlants(){
+ let h=$('#plant-choices');
+ if(!h)return;
+ h.replaceChildren();
+
+ (plantData?.catalogo||[]).forEach(p=>{
+  let key=p.id||p.planta_id||p.clave;
+  if(!key)return;
+
+  let b=document.createElement('button');
+  b.type='button';
+  b.className='plant-choice';
+
+  if(String(key)===String(selectedPlant))
+   b.classList.add('selected');
+
+  let em=document.createElement('span');
+  em.textContent=p.emoji||'🌱';
+
+  let n=document.createElement('b');
+  n.textContent=p.nombre||key;
+
+  let d=document.createElement('small');
+  d.textContent=p.descripcion||'';
+
+  b.append(em,n,d);
+
+  b.onclick=()=>{
+   selectedPlant=key;
+   renderPlants();
+  };
+
+  h.append(b);
+ });
+}
+
+function renderAchievements(){
+ let h=$('#achievement-list');
+ if(!h)return;
+ h.replaceChildren();
+
+ achievements.forEach(x=>{
+  let card=document.createElement('article');
+  card.className='achievement-item';
+
+  let title=document.createElement('b');
+  title.textContent=`${x.emoji||'✦'} ${x.titulo||x.nombre||'Logro'}`;
+
+  let desc=document.createElement('p');
+  desc.textContent=x.detalle||'';
+
+  let status=document.createElement('small');
+  status.textContent=x.desbloqueado?'Desbloqueado':`${x.progreso||0}/${x.objetivo||1}`;
+
+  card.append(title,desc,status);
+  h.append(card);
+ });
+}
+
+async function refresh(){
+ let r=await api('dashboard.php');
+ dash=r.data;
+
+ if(!dash?.tiene_pareja)
+  throw Error('Tu cuenta no está vinculada.');
+
+ let [ev,g,p,l]=await Promise.all([
+  api('eventos_list.php?orden=fecha&dir=desc&limite=100'),
+  api('jardin.php'),
+  api('planta.php'),
+  api('logros.php')
+ ]);
+
+ events=Array.isArray(ev.data)?ev.data:(ev.data?.items||ev.items||[]);
+ gardenState=g.data;
+ plantData=p.data;
+ achievements=l.data||[];
+
+ renderDash();
+ renderEvents();
+ renderShop();
+ renderPlants();
+ renderAchievements();
+ renderAnniversaryFromDashboard();
+}
+
+function renderAnniversaryFromDashboard(){
+ /* La fecha especial queda configurable sin almacenar datos demo localmente. */
+}
+
+function renderChart(){
+ let canvas=$('#activity-chart');
+ if(!canvas||!window.Chart)return;
+
+ api('stats.php?granularidad='+($('#chart-period')?.value==='all'?'todo':'mes'))
+ .then(r=>{
+  let rows=r.data||[];
+  let labels=rows.map(x=>x.periodo||x.fecha||'');
+  let values=rows.map(x=>Number(x.neto||0));
+
+  if(chart)chart.destroy();
+
+  chart=new Chart(canvas,{
+   type:'bar',
+   data:{
+    labels,
+    datasets:[{
+     label:'Balance',
+     data:values
+    }]
+   },
+   options:{
+    responsive:true,
+    maintainAspectRatio:false
+   }
+  });
+ }).catch(()=>{});
+}
+
+document.addEventListener('DOMContentLoaded',async()=>{
+ let today=$('#today-label');
+
+ if(today)
+  today.textContent=new Date().toLocaleDateString('es-ES',{
+   weekday:'long',
+   day:'numeric',
+   month:'long'
+  });
+
+ let date=$('#event-form')?.elements?.date;
+ if(date)date.value=dateISO();
+
+ try{
+  await refresh();
+  renderChart();
+ }catch(e){
+  toast(e.message);
+ }
+
+ $('#care-today')?.addEventListener('click',async()=>{
+  try{
+   let r=await api('streak_checkin.php',{
+    method:'POST',
+    body:'{}'
+   });
+   toast(r.message||'Cuidado registrado');
+   await refresh();
+  }catch(e){
+   toast(e.message);
+  }
+ });
+
+ $('#event-form')?.addEventListener('submit',async ev=>{
+  ev.preventDefault();
+
+  let f=ev.currentTarget;
+  let d=new FormData(f);
+  let who=d.get('person');
+  let p=who==='partner'?partner():me();
+
+  let payload={
+   usuario_id:uid(p),
+   nombre:String(d.get('title')||'').trim(),
+   fecha:d.get('date'),
+   coste:Number(d.get('amount')),
+   efecto:d.get('type')==='income'?'suma':'resta'
+  };
+
+  if(!payload.nombre||payload.coste<=0){
+   toast('Revisa el nombre y la cantidad.');
+   return;
   }
 
-  function notify(message) {
-    const toast = $("#toast");
+  try{
+   await api('evento_create.php',{
+    method:'POST',
+    body:JSON.stringify(payload)
+   });
 
-    if (!toast) {
-      alert(message);
-      return;
-    }
+   f.reset();
+   if(date)date.value=dateISO();
+   await refresh();
+   toast('Movimiento guardado');
+  }catch(e){
+   toast(e.message);
+  }
+ });
 
-    toast.textContent = message;
-    toast.classList.add("show");
+ $('#shop-grid')?.addEventListener('click',async ev=>{
+  let b=ev.target.closest('[data-buy-item]');
+  if(!b)return;
 
-    setTimeout(() => {
-      toast.classList.remove("show");
-    }, 2500);
+  try{
+   await api('jardin_comprar.php',{
+    method:'POST',
+    body:JSON.stringify({clave:b.dataset.buyItem})
+   });
+   await refresh();
+   toast('Compra realizada');
+  }catch(e){
+   toast(e.message);
+  }
+ });
+
+ $$('.edit-plant').forEach(b=>{
+  b.addEventListener('click',()=>{
+   selectedPersonId=uid(b.dataset.person==='partner'?partner():me());
+   selectedPlant=plant(selectedPersonId)?.id||
+   plant(selectedPersonId)?.planta_id||
+   plant(selectedPersonId)?.clave||null;
+
+   renderPlants();
+   $('#plant-dialog')?.showModal();
+  });
+ });
+
+ $('#save-plant')?.addEventListener('click',async()=>{
+  if(!selectedPlant){
+   toast('Selecciona una planta');
+   return;
   }
 
-  function refresh() {
-    renderGarden(state);
-    renderShop(state);
-    renderAchievements(state);
-    renderMemories(state);
-    renderChart(state);
+  try{
+   await api('planta_elegir.php',{
+    method:'POST',
+    body:JSON.stringify({planta_id:selectedPlant})
+   });
 
-    $("#event-count").textContent = state.events.length;
-
-    renderEvents();
-    renderAnniversary();
+   $('#plant-dialog')?.close();
+   await refresh();
+   toast('Planta actualizada');
+  }catch(e){
+   toast(e.message);
   }
+ });
 
-  // Fecha de hoy
-  $("#today-label").textContent =
-    new Date().toLocaleDateString("es-ES", {
-      weekday: "long",
-      day: "numeric",
-      month: "long"
-    });
+ $('#search-events')?.addEventListener('input',renderEvents);
+ $('#filter-person')?.addEventListener('change',renderEvents);
+ $('#filter-type')?.addEventListener('change',renderEvents);
 
-  // Cuidar el jardín
-  $("#care-today")?.addEventListener("click", () => {
-    const result = careTogether(state);
+ $('#reset-filters')?.addEventListener('click',()=>{
+  $('#search-events').value='';
+  $('#filter-person').value='all';
+  $('#filter-type').value='all';
+  renderEvents();
+ });
 
-    if (result.ok) {
-      persist();
-      refresh();
-    }
+ $('#chart-period')?.addEventListener('change',renderChart);
 
-    notify(result.message);
-  });
+ $('#theme-toggle')?.addEventListener('click',()=>{
+  document.body.classList.toggle('dark-mode');
+ });
 
-  // Abrir selector de plantas
-  $$(".edit-plant").forEach(button => {
-    button.addEventListener("click", () => {
-      selectedPerson = button.dataset.person;
-      selectedPlant = state.people[selectedPerson].plantId;
+ $('#edit-anniversary')?.addEventListener('click',()=>{
+  $('#anniversary-dialog')?.showModal();
+ });
 
-      $("#plant-dialog-title").textContent =
-        selectedPerson === "me"
-          ? "Elige tu planta, Laura"
-          : "Elige tu planta, Pablo";
+ $('#anniversary-form')?.addEventListener('submit',async ev=>{
+  ev.preventDefault();
+  let d=new FormData(ev.currentTarget);
 
-      renderPlantChoices();
-      $("#plant-dialog").showModal();
-    });
-  });
+  try{
+   await api('pareja_aniversario.php',{
+    method:'POST',
+    body:JSON.stringify({
+     titulo:d.get('title'),
+     fecha_aniversario:d.get('date')
+    })
+   });
 
-  // Mostrar opciones de plantas
-  function renderPlantChoices() {
-    const host = $("#plant-choices");
-    host.replaceChildren();
-
-    PLANTS.forEach(plant => {
-      const purchased = state.inventory.some(
-        item => item.id === plant.id
-      );
-
-      const available = plant.price === 0 || purchased;
-
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "plant-choice";
-
-      if (selectedPlant === plant.id) {
-        button.classList.add("selected");
-      }
-
-      button.disabled = !available;
-
-      const emoji = document.createElement("span");
-      emoji.textContent = plant.emoji;
-
-      const name = document.createElement("b");
-      name.textContent = plant.name;
-
-      const description = document.createElement("small");
-      description.textContent = available
-        ? plant.description
-        : `${plant.price} monedas · Bloqueada`;
-
-      button.append(emoji, name, description);
-
-      button.addEventListener("click", () => {
-        selectedPlant = plant.id;
-        renderPlantChoices();
-      });
-
-      host.append(button);
-    });
+   $('#anniversary-dialog')?.close();
+   toast('Fecha especial guardada');
+  }catch(e){
+   toast(e.message);
   }
-
-  // Guardar planta elegida
-  $("#save-plant")?.addEventListener("click", () => {
-    if (!selectedPlant) {
-      notify("Selecciona una planta.");
-      return;
-    }
-
-    const plant = PLANTS.find(item => item.id === selectedPlant);
-
-    const purchased = state.inventory.some(
-      item => item.id === selectedPlant
-    );
-
-    if (plant.price > 0 && !purchased) {
-      notify("Primero tienes que comprar esta planta.");
-      return;
-    }
-
-    state.people[selectedPerson].plantId = selectedPlant;
-
-    persist();
-    refresh();
-
-    $("#plant-dialog").close();
-    notify("¡Planta cambiada! 🌱");
-  });
-
-  // Registrar ingresos y gastos
-  $("#event-form")?.addEventListener("submit", event => {
-    event.preventDefault();
-
-    const form = event.currentTarget;
-    const data = new FormData(form);
-
-    const title = String(data.get("title") || "").trim();
-    const amount = Number(data.get("amount"));
-    const date = data.get("date");
-    const person = data.get("person");
-    const type = data.get("type");
-
-    if (!title || !date || !Number.isFinite(amount) || amount <= 0) {
-      notify("Comprueba los datos del movimiento.");
-      return;
-    }
-
-    if (!["me", "partner"].includes(person)) {
-      notify("Selecciona una persona válida.");
-      return;
-    }
-
-    if (!["income", "expense"].includes(type)) {
-      notify("Selecciona un movimiento válido.");
-      return;
-    }
-
-    if (
-      type === "expense" &&
-      amount > state.people[person].balance
-    ) {
-      notify("No tienes suficientes FamilyCoins.");
-      return;
-    }
-
-    if (type === "income") {
-      state.people[person].balance += amount;
-    } else {
-      state.people[person].balance -= amount;
-    }
-
-    state.events.push({
-      id: crypto.randomUUID
-        ? crypto.randomUUID()
-        : String(Date.now()),
-      title,
-      amount,
-      date,
-      person,
-      type
-    });
-
-    persist();
-    form.reset();
-
-    form.elements.date.value = dateISO();
-
-    refresh();
-    notify("¡Movimiento guardado!");
-  });
-
-  // Mostrar movimientos
-  function renderEvents() {
-    const host = $("#event-list");
-    host.replaceChildren();
-
-    const search = $("#search-events").value.toLowerCase();
-    const personFilter = $("#filter-person").value;
-    const typeFilter = $("#filter-type").value;
-
-    const events = [...state.events]
-      .sort((a, b) => b.date.localeCompare(a.date))
-      .filter(item => {
-        const matchesSearch =
-          item.title.toLowerCase().includes(search);
-
-        const matchesPerson =
-          personFilter === "all" ||
-          item.person === personFilter;
-
-        const matchesType =
-          typeFilter === "all" ||
-          item.type === typeFilter;
-
-        return matchesSearch && matchesPerson && matchesType;
-      });
-
-    $("#events-empty").hidden = events.length > 0;
-
-    events.forEach(item => {
-      const row = document.createElement("article");
-      row.className = "event-item";
-
-      const title = document.createElement("b");
-      title.textContent = item.title;
-
-      const person = document.createElement("small");
-      person.textContent =
-        state.people[item.person].name +
-        " · " +
-        new Date(item.date + "T12:00:00").toLocaleDateString("es-ES");
-
-      const amount = document.createElement("strong");
-      amount.textContent =
-        `${item.type === "income" ? "+" : "−"}${item.amount} Coins`;
-
-      amount.className = item.type;
-
-      row.append(title, person, amount);
-      host.append(row);
-    });
-  }
-
-  // Filtros de movimientos
-  $("#search-events")?.addEventListener("input", renderEvents);
-  $("#filter-person")?.addEventListener("change", renderEvents);
-  $("#filter-type")?.addEventListener("change", renderEvents);
-
-  $("#reset-filters")?.addEventListener("click", () => {
-    $("#search-events").value = "";
-    $("#filter-person").value = "all";
-    $("#filter-type").value = "all";
-
-    renderEvents();
-  });
-
-  // Comprar artículos
-  $("#shop-grid")?.addEventListener("click", event => {
-    const button = event.target.closest("[data-buy-item]");
-
-    if (!button) return;
-
-    const result = buyItem(state, button.dataset.buyItem);
-
-    if (!result.ok) {
-      notify(result.message);
-      return;
-    }
-
-    persist();
-    refresh();
-    notify(result.message);
-  });
-
-  // Abrir configuración de aniversario
-  $("#edit-anniversary")?.addEventListener("click", () => {
-    const form = $("#anniversary-form");
-
-    form.elements.title.value = state.anniversary.title || "";
-    form.elements.date.value = state.anniversary.date || "";
-
-    $("#anniversary-dialog").showModal();
-  });
-
-  // Guardar aniversario
-  $("#anniversary-form")?.addEventListener("submit", event => {
-    event.preventDefault();
-
-    const data = new FormData(event.currentTarget);
-
-    state.anniversary = {
-      title: String(data.get("title")).trim(),
-      date: data.get("date")
-    };
-
-    persist();
-    refresh();
-
-    $("#anniversary-dialog").close();
-    notify("¡Fecha especial guardada! ❤️");
-  });
-
-  // Mostrar aniversario
-  function renderAnniversary() {
-    const anniversary = state.anniversary;
-
-    if (!anniversary.date) {
-      $("#anniversary-count").textContent = "—";
-      $("#anniversary-caption").textContent = "Preparad algo bonito";
-      $("#anniversary-message").textContent =
-        "Guardad vuestra fecha especial";
-      return;
-    }
-
-    const today = new Date();
-    const [, month, day] = anniversary.date.split("-").map(Number);
-
-    let next = new Date(today.getFullYear(), month - 1, day);
-
-    const todayStart = new Date(
-      today.getFullYear(),
-      today.getMonth(),
-      today.getDate()
-    );
-
-    if (next < todayStart) {
-      next.setFullYear(today.getFullYear() + 1);
-    }
-
-    const remaining = Math.round(
-      (next - todayStart) / 86400000
-    );
-
-    $("#anniversary-count").textContent =
-      remaining === 0 ? "¡Hoy!" : `${remaining} días`;
-
-    $("#anniversary-caption").textContent = anniversary.title;
-    $("#anniversary-message").textContent = anniversary.title;
-  }
-
-  // Guardar recuerdos
-  $("#memory-form")?.addEventListener("submit", event => {
-    event.preventDefault();
-
-    const data = new FormData(event.currentTarget);
-
-    const title = String(data.get("title") || "").trim();
-    const date = data.get("date");
-    const note = String(data.get("note") || "").trim();
-
-    if (!title || !date || !note) {
-      notify("Completa todos los campos.");
-      return;
-    }
-
-    state.memories.push({
-      id: crypto.randomUUID
-        ? crypto.randomUUID()
-        : String(Date.now()),
-      title,
-      date,
-      note
-    });
-
-    persist();
-    event.currentTarget.reset();
-    refresh();
-
-    notify("¡Recuerdo guardado! 💚");
-  });
-
-  // Cambiar tema
-  $("#theme-toggle")?.addEventListener("click", () => {
-    document.body.classList.toggle("dark-mode");
-
-    state.theme = document.body.classList.contains("dark-mode")
-      ? "dark"
-      : "light";
-
-    persist();
-  });
-
-  if (state.theme === "dark") {
-    document.body.classList.add("dark-mode");
-  }
-
-  // Cambiar periodo de la gráfica
-  $("#chart-period")?.addEventListener("change", () => {
-    renderChart(state);
-  });
-
-  // Fecha inicial del formulario
-  $("#event-form").elements.date.value = dateISO();
-
-  // Iniciar aplicación
-  refresh();
-
-  console.log("FamilyCoins iniciado correctamente 🌱");
+ });
 });

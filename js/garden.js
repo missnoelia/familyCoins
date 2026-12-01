@@ -1,127 +1,228 @@
+/* =========================================================
+   FAMILYCOINS — JARDÍN CONECTADO A LA API
+   El servidor PHP gestiona las rachas y el estado real.
+   No se modifican balances ni rachas de forma local.
+   ========================================================= */
 
-import { getGrowth, getPlant } from "./plants.js";
-import { dateISO, daysBetween } from "./storage.js";
+const API = "./api/";
 
-export function careForPerson(state, personId, today = dateISO()) {
-  const person = state.people[personId];
+async function apiRequest(endpoint, options = {}) {
+    const response = await fetch(API + endpoint, {
+        credentials: "include",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        ...options
+    });
 
-  if (person.lastCareDate === today) {
-    return {
-      ok: false,
-      message: `${person.name} ya ha cuidado su planta hoy.`
-    };
-  }
+    let result;
 
-  if (
-    person.lastCareDate &&
-    daysBetween(person.lastCareDate, today) === 1
-  ) {
-    person.streak += 1;
-  } else {
-    person.streak = 1;
-  }
-
-  person.lastCareDate = today;
-
-  if (!person.careDates.includes(today)) {
-    person.careDates.push(today);
-  }
-
-  return {
-    ok: true,
-    message: `¡${person.name} ha cuidado su planta! 🌱`
-  };
-}
-
-export function careTogether(state, today = dateISO()) {
-  const first = careForPerson(state, "me", today);
-  const second = careForPerson(state, "partner", today);
-
-  if (first.ok && second.ok) {
-    if (!state.sharedCareDates.includes(today)) {
-      state.sharedCareDates.push(today);
+    try {
+        result = await response.json();
+    } catch {
+        throw new Error("El servidor no ha devuelto una respuesta válida.");
     }
 
-    return {
-      ok: true,
-      message: "¡Habéis cuidado el jardín juntos! 🌿"
-    };
-  }
-
-  return {
-    ok: false,
-    message: first.message || second.message
-  };
-}
-
-export function sharedStreak(state) {
-  const dates = [...state.sharedCareDates].sort();
-
-  if (!dates.length) return 0;
-
-  let streak = 1;
-
-  for (let i = dates.length - 1; i > 0; i--) {
-    if (daysBetween(dates[i - 1], dates[i]) === 1) {
-      streak++;
-    } else {
-      break;
+    if (!response.ok || result.success === false) {
+        throw new Error(
+            result.message || "No se ha podido realizar la operación."
+        );
     }
-  }
 
-  return streak;
+    return result;
 }
 
-export function renderGarden(state) {
-  ["me", "partner"].forEach(id => {
-    const person = state.people[id];
-    const plant = getPlant(person.plantId);
-    const growth = getGrowth(person.streak);
+/* =========================================================
+   CUIDADO INDIVIDUAL
+
+   Cada usuario registra su propio cuidado.
+   El servidor identifica al usuario mediante su sesión.
+   ========================================================= */
+
+export async function careForPerson() {
+    try {
+        const result = await apiRequest("streak_checkin.php", {
+            method: "POST",
+            body: JSON.stringify({})
+        });
+
+        return {
+            ok: true,
+            message: result.message || "¡Tu planta ha recibido sus cuidados! 🌱",
+            data: result.data || null
+        };
+
+    } catch (error) {
+        return {
+            ok: false,
+            message: error.message
+        };
+    }
+}
+
+/* =========================================================
+   CUIDADO DE UNA PERSONA
+
+   No registra el cuidado de la pareja automáticamente.
+   ========================================================= */
+
+export async function careTogether() {
+    return careForPerson();
+}
+
+/* =========================================================
+   CONSULTAR ESTADO DEL JARDÍN
+   ========================================================= */
+
+export async function getGardenState() {
+    try {
+        const result = await apiRequest("jardin.php");
+
+        return {
+            ok: true,
+            data: result.data
+        };
+
+    } catch (error) {
+        return {
+            ok: false,
+            message: error.message
+        };
+    }
+}
+
+/* =========================================================
+   CONSULTAR PLANTAS
+   ========================================================= */
+
+export async function getPlantState() {
+    try {
+        const result = await apiRequest("planta.php");
+
+        return {
+            ok: true,
+            data: result.data
+        };
+
+    } catch (error) {
+        return {
+            ok: false,
+            message: error.message
+        };
+    }
+}
+
+/* =========================================================
+   CAMBIAR PLANTA
+
+   El servidor valida el cambio y el coste.
+   ========================================================= */
+
+export async function choosePlant(plantId) {
+    try {
+        const result = await apiRequest("planta_elegir.php", {
+            method: "POST",
+            body: JSON.stringify({
+                planta_id: plantId
+            })
+        });
+
+        return {
+            ok: true,
+            message: result.message || "Planta actualizada.",
+            data: result.data || null
+        };
+
+    } catch (error) {
+        return {
+            ok: false,
+            message: error.message
+        };
+    }
+}
+
+/* =========================================================
+   RENDER DEL JARDÍN
+
+   Renderiza los datos recibidos de la API.
+   No crea monedas, rachas ni crecimiento ficticios.
+   ========================================================= */
+
+export function renderGarden(data) {
+    if (!data) return;
 
     const setText = (selector, value) => {
-      const element = document.querySelector(selector);
-      if (element) element.textContent = value;
+        const element = document.querySelector(selector);
+
+        if (element) {
+            element.textContent = value ?? "";
+        }
     };
 
-    const plantEl = document.querySelector(`#plant-${id}`);
+    const setProgress = (selector, value) => {
+        const element = document.querySelector(selector);
 
-    if (plantEl) {
-      plantEl.textContent = plant.emoji;
-      plantEl.classList.toggle("grown", growth.level >= 3);
-    }
+        if (element) {
+            element.style.width = `${Math.max(
+                0,
+                Math.min(100, Number(value) || 0)
+            )}%`;
+        }
+    };
 
-    setText(`#name-${id}`, person.name);
-    setText(`#species-${id}`, plant.name);
-    setText(`#level-${id}`, `Nivel ${growth.level} · ${growth.stage}`);
-    setText(
-      `#streak-${id}`,
-      `${person.streak} ${person.streak === 1 ? "día" : "días"}`
+    const usuarios = data.usuarios || data.plantas || [];
+
+    usuarios.forEach(usuario => {
+        const isMe = usuario.es_mia === true ||
+            usuario.es_mia === 1;
+
+        const id = isMe ? "me" : "partner";
+        const planta = usuario.planta || {};
+
+        setText(
+            `#plant-${id}`,
+            planta.emoji || planta.icono || "🌱"
+        );
+
+        setText(
+            `#name-${id}`,
+            usuario.nombre_usuario || usuario.nombre || ""
+        );
+
+        setText(
+            `#species-${id}`,
+            planta.nombre || planta.nombre_planta || "Planta"
+        );
+
+        setText(
+            `#level-${id}`,
+            `Nivel ${planta.nivel || 1}`
+        );
+
+        setText(
+            `#streak-${id}`,
+            `${usuario.racha_actual || 0} días`
+        );
+
+        setProgress(
+            `#progress-${id}`,
+            planta.progreso || 0
+        );
+    });
+}
+
+/* =========================================================
+   ESTADO DE LA RACHA
+
+   No se calcula una racha ficticia desde el navegador.
+   ========================================================= */
+
+export function sharedStreak(data) {
+    if (!data) return 0;
+
+    return Number(
+        data.racha_actual ??
+        data.racha ??
+        0
     );
-    setText(`#progress-label-${id}`,
-      growth.next
-        ? `Faltan ${growth.next} días para el siguiente nivel`
-        : "¡Tu planta ha alcanzado su máximo nivel!"
-    );
-    setText(`#balance-${id}`, person.balance.toLocaleString("es-ES"));
-
-    const progress = document.querySelector(`#progress-${id}`);
-
-    if (progress) {
-      progress.style.width =
-        `${Math.max(0, Math.min(100, growth.progress))}%`;
-    }
-  });
-
-  const total =
-    state.people.me.balance + state.people.partner.balance;
-
-  const setText = (selector, value) => {
-    const element = document.querySelector(selector);
-    if (element) element.textContent = value;
-  };
-
-  setText("#total-balance", total.toLocaleString("es-ES"));
-  setText("#shop-wallet", total.toLocaleString("es-ES"));
-  setText("#shared-streak", `${sharedStreak(state)} días cuidando el jardín`);
-  setText("#shared-count", `${sharedStreak(state)} días`);
 }
