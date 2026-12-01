@@ -1,10 +1,8 @@
-/* FamilyCoins · dashboard conectado a la API PHP/MySQL.
- *
- * El backend es la única fuente de verdad: aquí solo se pinta lo que devuelven
- * los endpoints. No se guarda estado de negocio en localStorage.
- */
-
+//app
 const API = './api/';
+
+/** Límite de coins por operación que aplica el backend (Shop::COSTE_MAXIMO). */
+const MAX_COINS = 100;
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -32,6 +30,18 @@ function dateISO(date = new Date()) {
 
 function money(value) {
   return Number(value || 0).toLocaleString('es-ES');
+}
+
+/** "1 día" / "N días" para rachas y progreso. */
+function dias(value) {
+  const total = Number(value || 0);
+  return total === 1 ? '1 día' : `${total} días`;
+}
+
+/** "falta 1 día" / "faltan N días". */
+function faltanDias(value) {
+  const total = Number(value || 0);
+  return total === 1 ? 'falta 1 día' : `faltan ${total} días`;
 }
 
 function put(selector, value) {
@@ -170,7 +180,7 @@ function paintPlantCard(suffix, plantEntry, personId) {
   const plant = plantEntry?.planta || null;
   const streak = streakOf(personId);
 
-  put(`#streak-${suffix}`, `${Number(streak.racha_actual || 0)} días`);
+  put(`#streak-${suffix}`, dias(streak.racha_actual || 0));
 
   if (!plant) {
     put(`#plant-${suffix}`, '🌱');
@@ -197,10 +207,10 @@ function paintPlantCard(suffix, plantEntry, personId) {
   } else if (nextStage) {
     put(
       `#progress-label-${suffix}`,
-      `${plant.progreso_dias} días · faltan ${plant.dias_para_siguiente} para ${nextStage.nombre}`
+      `${dias(plant.progreso_dias)} · ${faltanDias(plant.dias_para_siguiente)} para ${nextStage.nombre}`
     );
   } else {
-    put(`#progress-label-${suffix}`, `${plant.progreso_dias} días de cuidado`);
+    put(`#progress-label-${suffix}`, `${dias(plant.progreso_dias)} de cuidado`);
   }
 }
 
@@ -222,13 +232,27 @@ function renderDash() {
   paintPlantCard('partner', plantOf(parejaId()), parejaId());
 
   const streak = state.dash?.streak || {};
-  put('#shared-streak', `${Number(streak.racha_actual || 0)} días cuidando juntos`);
-  put('#shared-count', `${Number(streak.racha_actual || 0)} días`);
+  const sharedDays = Number(streak.racha_actual || 0);
+  const partnerName = otro.nombre || 'tu pareja';
+  let sharedText = `${dias(sharedDays)} cuidando juntos`;
+
+  if (!streak.completado_hoy) {
+    if (streak.yo_he_entrado && !streak.pareja_ha_entrado) {
+      sharedText = `${dias(sharedDays)} · falta que cuide ${partnerName}`;
+    } else if (!streak.yo_he_entrado && streak.pareja_ha_entrado) {
+      sharedText = `${dias(sharedDays)} · falta que cuides tú`;
+    } else {
+      sharedText = `${dias(sharedDays)} · cuidad hoy para sumar`;
+    }
+  }
+
+  put('#shared-streak', sharedText);
+  put('#shared-count', dias(sharedDays));
   put('#event-count', money(state.events.total));
 
   const careButton = $('#care-today');
   if (careButton) {
-    const already = Boolean(streak.yo_he_entrado);
+    const already = Boolean(streak.yo_he_entrado || streak.cuido_hoy);
     careButton.disabled = already;
     careButton.textContent = already ? '✓ Ya has cuidado hoy' : '＋ Cuidar el jardín hoy';
   }
@@ -367,6 +391,9 @@ function renderShop() {
     if (owned.has(key)) {
       button.textContent = 'En el jardín';
       button.disabled = true;
+    } else if (Number(item.precio) > MAX_COINS) {
+      button.textContent = 'Fuera de límite';
+      button.disabled = true;
     } else if (Number(item.precio) <= 0) {
       button.textContent = 'Gratis';
       button.disabled = true;
@@ -453,7 +480,7 @@ function renderPlantChoices() {
 
     if (locked) {
       button.disabled = true;
-      description.textContent = 'Cómprala en la tienda';
+      description.textContent = 'En la tienda';
     }
 
     button.append(emoji, name, description);
@@ -681,14 +708,10 @@ async function loadStats() {
 /* ------------------------------------------------------------------ */
 
 async function loadCore() {
-  const [dashboard, garden, plants, achievements, memories] = await Promise.all([
-    api('dashboard.php'),
-    api('jardin.php'),
-    api('planta.php'),
-    api('logros.php'),
-    api('recuerdos_list.php?limite=200'),
-  ]);
-
+  // dashboard.php devuelve en una sola llamada el panel, los saldos, la racha,
+  // el jardín, las plantas, los logros y los recuerdos. Así un fallo parcial
+  // no bloquea el repintado de la racha ni del resto del panel.
+  const dashboard = await api('dashboard.php');
   state.dash = dashboard.data || null;
 
   if (!state.dash?.tiene_pareja) {
@@ -696,10 +719,10 @@ async function loadCore() {
     return false;
   }
 
-  state.garden = garden.data || null;
-  state.plants = plants.data || null;
-  state.achievements = Array.isArray(achievements.data) ? achievements.data : [];
-  state.memories = Array.isArray(memories.data) ? memories.data : [];
+  state.garden = state.dash.jardin || null;
+  state.plants = state.dash.planta || null;
+  state.achievements = Array.isArray(state.dash.logros) ? state.dash.logros : [];
+  state.memories = Array.isArray(state.dash.recuerdos) ? state.dash.recuerdos : [];
 
   renderDash();
   renderShop();
@@ -714,7 +737,9 @@ async function refreshAll() {
   const ready = await loadCore();
   if (!ready) return;
 
-  await Promise.all([loadEvents(), loadStats()]);
+  const extras = await Promise.allSettled([loadEvents(), loadStats()]);
+  const failed = extras.find((result) => result.status === 'rejected');
+  if (failed) throw failed.reason;
 }
 
 /* ------------------------------------------------------------------ */
@@ -739,12 +764,30 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   /* Cuidado diario */
-  $('#care-today')?.addEventListener('click', async () => {
+  $('#care-today')?.addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    if (button.disabled) return;
+
+    const previousText = button.textContent;
+    button.disabled = true;
+    button.textContent = 'Registrando…';
+
     try {
       const response = await api('streak_checkin.php', { method: 'POST', body: '{}' });
+
+      // El check-in ya devuelve el estado completo de la racha: se pinta al
+      // instante, sin esperar al resto de peticiones del panel.
+      if (response.data && state.dash) {
+        state.dash.streak = { ...(state.dash.streak || {}), ...response.data };
+      }
+
+      renderDash();
       toast(response.message || 'Cuidado registrado');
-      await refreshAll();
+
+      refreshAll().catch((error) => toast(error.message));
     } catch (error) {
+      button.disabled = false;
+      button.textContent = previousText;
       toast(error.message);
     }
   });
@@ -762,8 +805,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     const person = String(data.get('person') || 'me');
     const type = String(data.get('type') || 'expense');
 
-    if (!name || !Number.isInteger(amount) || amount <= 0) {
-      toast('Revisa el nombre y la cantidad.');
+    if (!name) {
+      toast('Ponle un nombre al movimiento.');
+      return;
+    }
+
+    if (!Number.isInteger(amount) || amount < 1 || amount > MAX_COINS) {
+      toast(`La cantidad debe estar entre 1 y ${MAX_COINS} coins.`);
       return;
     }
 

@@ -1167,3 +1167,131 @@ body.dark .stats-person { background: #2b4034; }
   opacity: .45;
   cursor: not-allowed;
 }
+/* =========================================================
+   CATÁLOGO DE PLANTAS · SIN DESBORDAMIENTO NI "FLECHAS"
+========================================================= */
+
+.plant-choices {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.plant-choice {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.plant-choice b,
+.plant-choice small {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.plant-choice small {
+  line-height: 1.25;
+}
+
+.modal {
+  overflow-x: hidden;
+  overflow-y: auto;
+  max-height: 90vh;
+}
+
+@media (max-width: 420px) {
+  .plant-choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Pista del límite de coins */
+
+.field-hint {
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 600;
+}
+
+/* =========================================================
+   MODO OSCURO · AJUSTES DE SUPERFICIES
+========================================================= */
+
+body.dark {
+  color-scheme: dark;
+}
+
+body.dark .brand-mark,
+body.dark .avatar,
+body.dark .edit-plant,
+body.dark .button-soft,
+body.dark .event-symbol,
+body.dark .event-symbol.expense,
+body.dark .shop-item button,
+body.dark .shop-wallet,
+body.dark .plant-choice.selected,
+body.dark .logout-button {
+  background: #2b4034;
+  color: #e6f2e8;
+}
+
+body.dark .shop-wallet,
+body.dark .weather-pill b {
+  color: #ecc980;
+}
+
+body.dark .logout-button {
+  border-color: var(--line);
+}
+
+body.dark .logout-button:hover {
+  background: #4d805c;
+  color: #ffffff;
+}
+
+body.dark .plant-aura {
+  background: #ffffff14;
+}
+
+body.dark .sun {
+  background: #f2d27d;
+  box-shadow: 0 0 0 10px #f2d27d33, 0 0 40px #f2d27d55;
+}
+
+body.dark .cloud {
+  background: #ffffff26;
+}
+
+body.dark .hill-back {
+  background: #33513c;
+}
+
+body.dark .hill-front {
+  background: #2b4634;
+}
+
+body.dark .garden-path {
+  background: #dacaa41f;
+}
+
+body.dark .progress-track {
+  background: #ffffff1f;
+}
+
+body.dark .modal::backdrop {
+  background: #0b1410cc;
+}
+
+body.dark .toast {
+  background: #0f1b15;
+  color: #eef6ef;
+}
+
+body.dark input::placeholder {
+  color: #7f9186;
+}
+
+body.dark .plant-choice:disabled {
+  opacity: .6;
+}
+
+body {
+  transition: background-color .4s ease, color .4s ease;
+}
