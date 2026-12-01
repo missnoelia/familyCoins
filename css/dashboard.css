@@ -617,7 +617,7 @@ a { color: inherit; text-decoration: none; }
 
 .filters {
   display: grid;
-  grid-template-columns: 1fr 135px 155px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
   margin: 17px 0 10px;
 }
@@ -657,6 +657,7 @@ label {
 }
 
 .event-row:last-child { border: 0; }
+.event-annulled { opacity: .58; }
 
 .event-symbol {
   width: 36px;
@@ -705,6 +706,28 @@ form { display: grid; gap: 11px; margin-top: 15px; }
   color: var(--muted);
   font-size: 9px;
 }
+
+.predefined-list { display: grid; gap: 8px; margin-top: 16px; }
+.predefined-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 10px;
+}
+.predefined-row span { flex: 1 1 180px; }
+.predefined-row button {
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+.predefined-row button:hover { border-color: var(--green); }
 
 /* GRÁFICAS Y ANIVERSARIO */
 
@@ -1031,7 +1054,8 @@ body.dark .weather-pill { background: #4b4735; }
   .content-grid, .lower-grid { grid-template-columns: 1fr; }
 
   .filters { grid-template-columns: 1fr 1fr; }
-  .filters input { grid-column: 1 / -1; }
+  .filters > input { grid-column: 1 / -1; }
+  .filters > label { min-width: 0; }
 
   .shop-grid { grid-template-columns: repeat(2, 1fr); }
 
@@ -1041,6 +1065,11 @@ body.dark .weather-pill { background: #4b4735; }
 
   .footer { flex-wrap: wrap; }
   .footer > small { width: 100%; margin-left: 0; }
+}
+
+@media (max-width: 440px) {
+  .filters { grid-template-columns: 1fr; }
+  .filters > input { grid-column: auto; }
 }
 
 @media (max-width: 390px) {
@@ -1166,4 +1195,208 @@ body.dark .stats-person { background: #2b4034; }
 .plant-choice:disabled {
   opacity: .45;
   cursor: not-allowed;
+}
+/* =========================================================
+   CATÁLOGO DE PLANTAS · SIN DESBORDAMIENTO NI "FLECHAS"
+========================================================= */
+
+.plant-choices {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.plant-choice {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.plant-choice b,
+.plant-choice small {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.plant-choice small {
+  line-height: 1.25;
+}
+
+.modal {
+  overflow-x: hidden;
+  overflow-y: auto;
+  max-height: 90vh;
+}
+
+@media (max-width: 420px) {
+  .plant-choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Pista del límite de coins */
+
+.field-hint {
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 600;
+}
+
+/* =========================================================
+   MODO OSCURO · AJUSTES DE SUPERFICIES
+========================================================= */
+
+body.dark {
+  color-scheme: dark;
+}
+
+body.dark .brand-mark,
+body.dark .avatar,
+body.dark .edit-plant,
+body.dark .button-soft,
+body.dark .event-symbol,
+body.dark .event-symbol.expense,
+body.dark .shop-item button,
+body.dark .shop-wallet,
+body.dark .plant-choice.selected,
+body.dark .logout-button {
+  background: #2b4034;
+  color: #e6f2e8;
+}
+
+body.dark .shop-wallet,
+body.dark .weather-pill b {
+  color: #ecc980;
+}
+
+body.dark .logout-button {
+  border-color: var(--line);
+}
+
+body.dark .logout-button:hover {
+  background: #4d805c;
+  color: #ffffff;
+}
+
+body.dark .plant-aura {
+  background: #ffffff14;
+}
+
+body.dark .sun {
+  background: #f2d27d;
+  box-shadow: 0 0 0 10px #f2d27d33, 0 0 40px #f2d27d55;
+}
+
+body.dark .cloud {
+  background: #ffffff26;
+}
+
+body.dark .hill-back {
+  background: #33513c;
+}
+
+body.dark .hill-front {
+  background: #2b4634;
+}
+
+body.dark .garden-path {
+  background: #dacaa41f;
+}
+
+body.dark .progress-track {
+  background: #ffffff1f;
+}
+
+body.dark .modal::backdrop {
+  background: #0b1410cc;
+}
+
+body.dark .toast {
+  background: #0f1b15;
+  color: #eef6ef;
+}
+
+body.dark input::placeholder {
+  color: #7f9186;
+}
+
+body.dark .plant-choice:disabled {
+  opacity: .6;
+}
+
+body {
+  transition: background-color .4s ease, color .4s ease;
+}
+
+/* =========================================================
+   AJUSTES FAMILYCOINS: PLANTAS, ETIQUETAS Y JARDÍN
+   ========================================================= */
+
+.plant-card,
+.plant-panel,
+.plant-display,
+.garden-plant,
+.plant-info {
+  min-width: 0;
+}
+
+/* Evita que nombres largos se corten */
+#species-me,
+#species-partner,
+.plant-name,
+.plant-species,
+[class*="species"] {
+  overflow-wrap: anywhere;
+  word-break: normal;
+  white-space: normal;
+  line-height: 1.35;
+  max-width: 100%;
+}
+
+/* Permite que las tarjetas se adapten al contenido */
+.garden-scene,
+.garden-panel,
+.plant-card {
+  min-width: 0;
+}
+
+/* Bloque de cuidado diario */
+.garden-today-pill {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+}
+
+.garden-today-pill > span:last-child {
+  min-width: 0;
+}
+
+.garden-today-pill b {
+  display: block;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.garden-today-pill small {
+  display: block;
+  white-space: normal;
+  line-height: 1.4;
+}
+
+.garden-today-icon {
+  font-size: 1.5rem;
+  flex-shrink: 0;
+}
+
+/* Ajustes en móviles */
+@media (max-width: 600px) {
+  .garden-today-pill {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  #species-me,
+  #species-partner,
+  .plant-name,
+  .plant-species {
+    font-size: clamp(0.85rem, 4vw, 1rem);
+  }
 }

@@ -2,6 +2,41 @@
 const form = document.getElementById("register-form");
 const message = document.getElementById("register-message");
 const button = document.getElementById("register-button");
+const linkToggle = document.getElementById("register-link-toggle");
+const linkToMyAccount = document.getElementById("link-to-my-account");
+const currentAccountName = document.getElementById("current-account-name");
+
+let cuentaActual = null;
+
+// Si ya hay una sesión abierta y sin pareja, ofrecemos vincular la nueva
+// cuenta con ella al crearla (evita el lío de códigos entre dos cuentas).
+const sesionLista = (async () => {
+    try {
+        const response = await fetch("api/check_login.php", {
+            credentials: "include",
+            cache: "no-store"
+        });
+
+        const result = await response.json();
+
+        if (
+            response.ok &&
+            result.success &&
+            result.data &&
+            result.data.logged &&
+            !result.data.tiene_pareja &&
+            result.data.usuario &&
+            linkToggle &&
+            currentAccountName
+        ) {
+            cuentaActual = result.data.usuario;
+            currentAccountName.textContent = cuentaActual.nombre;
+            linkToggle.hidden = false;
+        }
+    } catch (error) {
+        // Si no se puede comprobar la sesión, se registra con normalidad.
+    }
+})();
 
 if (form) {
     form.addEventListener("submit", async (event) => {
@@ -35,6 +70,8 @@ if (form) {
             return;
         }
 
+        await sesionLista;
+
         button.disabled = true;
         button.textContent = "Creando cuenta...";
 
@@ -61,14 +98,50 @@ if (form) {
                 );
             }
 
+            const codigo = result.data.codigo || "No disponible";
+            let vinculada = false;
+
+            // Vincular automáticamente con la cuenta que tiene la sesión.
+            if (cuentaActual && linkToMyAccount && linkToMyAccount.checked) {
+                try {
+                    const linkResponse = await fetch("api/pareja_vincular.php", {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json"
+                        },
+                        credentials: "include",
+                        body: JSON.stringify({ codigo: codigo })
+                    });
+
+                    const linkResult = await linkResponse.json();
+                    vinculada = linkResponse.ok && linkResult.success;
+                } catch (error) {
+                    vinculada = false;
+                }
+            }
+
+            form.reset();
+
+            if (vinculada) {
+                message.textContent =
+                    "¡Cuenta creada y vinculada con " + cuentaActual.nombre +
+                    "! El código de la nueva cuenta es: " + codigo +
+                    ". Entrando en vuestro jardín...";
+                message.className = "success-message";
+
+                setTimeout(() => {
+                    window.location.href = "app.php";
+                }, 3500);
+
+                return;
+            }
+
             message.textContent =
-                "¡Cuenta creada correctamente! Tu código personal es: " +
-                (result.data.codigo || "No disponible") +
+                "¡Cuenta creada correctamente! El código de la cuenta es: " +
+                codigo +
                 ". Te redirigiremos al login.";
 
             message.className = "success-message";
-
-            form.reset();
 
             // Redirigir al login después de 4 segundos
             setTimeout(() => {
