@@ -48,7 +48,8 @@ Los pasos completos están en [INSTALL.md](INSTALL.md).
 3. Crea `familycoins` y `familycoins_test` en phpMyAdmin con cotejamiento
    `utf8mb4_unicode_ci`.
 4. Importa `db/schema.sql` en las dos bases de datos. Si ya tenías una base con
-   el esquema anterior, aplica `db/migrations/2026_11_29_jardin.sql` en su lugar.
+   el esquema anterior, aplica las migraciones
+   `db/migrations/2026_11_29_jardin.sql` y `db/migrations/2026_12_01_roles.sql`.
 5. Abre `http://localhost/familyCoins/api/health.php`.
 
 La conexión usa por defecto `127.0.0.1:3306`, usuario `root` y contraseña vacía,

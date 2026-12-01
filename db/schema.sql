@@ -200,10 +200,10 @@ CREATE TABLE configuracion (
 
 -- USUARIOS
 INSERT INTO usuarios (nombre, email, password_hash, codigo, rol, saldo_inicial, fecha_nacimiento, activo) VALUES
-('Noelia',  'noelia@example.com',  '$2b$10$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234', 'NOE001', 'admin',   100, '1990-03-12', TRUE),
-('Daria',   'daria@example.com',   '$2b$10$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234', 'DAR002', 'miembro', 50,  '1994-11-24', TRUE),
-('Carlos',  'carlos@example.com',  '$2b$10$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234', 'CAR003', 'miembro', NULL, '1992-07-08', TRUE),
-('Lucia',   'lucia@example.com',   '$2b$10$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234', 'LUC004', 'miembro', 20,  '1995-02-28', FALSE);
+('Noelia',  'noelia@example.com',  '$2b$10$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234', 'NOE001', 'superadmin', 100, '1990-03-12', TRUE),
+('Daria',   'daria@example.com',   '$2b$10$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234', 'DAR002', 'usuario',    50,  '1994-11-24', TRUE),
+('Carlos',  'carlos@example.com',  '$2b$10$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234', 'CAR003', 'usuario',    NULL, '1992-07-08', TRUE),
+('Lucia',   'lucia@example.com',   '$2b$10$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234', 'LUC004', 'usuario',    20,  '1995-02-28', FALSE);
 
 -- PAREJAS (usuarios 1-2 y 3-4)
 INSERT INTO parejas (usuario_1_id, usuario_2_id, fecha_aniversario) VALUES
