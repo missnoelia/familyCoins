@@ -12,7 +12,7 @@
 
   <link rel="stylesheet" href="css/dashboard.css">
   <script src="js/theme.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 
   <style>
     body {
@@ -81,6 +81,8 @@
         <span class="avatar">✿</span>
         <b id="header-user">Mi cuenta</b>
       </span>
+
+      <a class="text-button" id="admin-link" href="admin/index.html" hidden>Administración</a>
 
       <button class="logout-button" id="logout-button" type="button">
         <span aria-hidden="true">↪</span>
@@ -223,6 +225,23 @@
             <option value="income">Ingresos</option>
             <option value="expense">Gastos</option>
           </select>
+          <label>Desde<input id="filter-from" type="date"></label>
+          <label>Hasta<input id="filter-to" type="date"></label>
+          <label>Mes<input id="filter-month" type="month"></label>
+          <select id="filter-annulled" aria-label="Filtrar anulados">
+            <option value="false">No anulados</option>
+            <option value="true">Anulados</option>
+            <option value="all">Todos</option>
+          </select>
+          <select id="sort-events" aria-label="Ordenar por">
+            <option value="fecha">Ordenar: fecha</option>
+            <option value="coste">Ordenar: coste</option>
+            <option value="persona">Ordenar: persona</option>
+          </select>
+          <select id="sort-direction" aria-label="Dirección de ordenación">
+            <option value="desc">Descendente</option>
+            <option value="asc">Ascendente</option>
+          </select>
         </div>
         <div id="event-list" class="event-list"></div>
         <p id="events-empty" class="empty-state" hidden>No hay movimientos que coincidan con la búsqueda.</p>
@@ -233,9 +252,10 @@
         <h2>Apuntad un movimiento</h2>
         <p class="muted">Registrad una experiencia o ajustad vuestras monedas.</p>
         <form id="event-form">
+          <label>Usar predefinido<select name="predefined" id="event-predefined"><option value="">Elegir un movimiento…</option></select></label>
           <label>Nombre del plan<input name="title" maxlength="70" placeholder="Ej. Cena especial" required></label>
           <div class="form-two">
-            <label>Coins <span class="field-hint">1–100</span><input name="amount" type="number" min="1" max="100" step="1" placeholder="25" required></label>
+            <label>Coins<input name="amount" type="number" min="1" step="1" placeholder="25" required></label>
             <label>Fecha<input name="date" type="date" required></label>
           </div>
           <div class="form-two">
@@ -247,10 +267,38 @@
       </article>
     </section>
 
+    <section class="content-grid maintenance-grid">
+      <article class="panel form-panel">
+        <p class="eyebrow">AHORRAD TIEMPO</p>
+        <h2>Predefinidos</h2>
+        <form id="predefined-form">
+          <label>Nombre<input name="name" maxlength="100" required></label>
+          <div class="form-two">
+            <label>Coins<input name="amount" type="number" min="1" step="1" required></label>
+            <label>Efecto<select name="effect"><option value="resta">Gasto</option><option value="suma">Ingreso</option></select></label>
+          </div>
+          <button class="button button-primary full-button" type="submit">Guardar predefinido</button>
+        </form>
+        <div id="predefined-list" class="predefined-list"></div>
+      </article>
+
+      <article class="panel form-panel">
+        <p class="eyebrow">AÑADIR SALDO</p>
+        <h2>Registrar una recarga</h2>
+        <form id="recharge-form">
+          <label>Importe<input name="amount" type="number" min="1" step="1" required></label>
+          <label>Persona<select name="person"><option value="me">Yo</option><option value="partner">Mi pareja</option></select></label>
+          <label>Fecha<input name="date" type="date" required></label>
+          <label>Motivo (opcional)<input name="reason" maxlength="255"></label>
+          <button class="button button-primary full-button" type="submit">Registrar recarga</button>
+        </form>
+      </article>
+    </section>
+
     <section class="content-grid lower-grid" id="estadisticas">
       <article class="panel chart-panel">
         <div class="panel-heading compact">
-          <div><p class="eyebrow">VUESTRA EVOLUCIÓN</p><h2>El jardín en números</h2></div>
+          <div><p class="eyebrow">VUESTRA EVOLUCIÓN</p><h2>Gastos por persona</h2></div>
           <select id="chart-period">
             <option value="mes">Últimos 12 meses</option>
             <option value="trimestre">Trimestres</option>
@@ -295,15 +343,15 @@
     <section class="bottom-grid">
       <article class="panel shop-panel" id="tienda">
         <div class="panel-heading compact">
-          <div><p class="eyebrow">PERSONALIZAD VUESTRO RINCÓN</p><h2>Tienda del jardín</h2><p class="muted">Comprad adornos con vuestros FamilyCoins (1–100 por artículo).</p></div>
+          <div><p class="eyebrow">PERSONALIZAD VUESTRO RINCÓN</p><h2>Tienda de plantas</h2><p class="muted">Elegid entre flores y plantas para vuestro jardín.</p></div>
           <span class="shop-wallet">🪙 <b id="shop-wallet">0</b></span>
         </div>
         <div class="shop-grid" id="shop-grid"></div>
 
         <div class="inventory-strip">
-          <p class="eyebrow">YA ESTÁ EN VUESTRO JARDÍN</p>
+          <p class="eyebrow">PLANTAS COMPRADAS</p>
           <div id="inventory-list" class="inventory-list"></div>
-          <p id="inventory-empty" class="empty-state" hidden>Todavía no habéis comprado adornos ni plantas de pago.</p>
+          <p id="inventory-empty" class="empty-state" hidden>Todavía no habéis comprado plantas.</p>
         </div>
       </article>
 

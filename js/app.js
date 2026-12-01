@@ -1,4 +1,6 @@
-//app
+
+import './coins-state.js';
+
 const API = './api/';
 
 /** Límite de coins por operación que aplica el backend (Shop::COSTE_MAXIMO). */
@@ -14,10 +16,33 @@ const state = {
   achievements: [],
   memories: [],
   events: { items: [], total: 0 },
+  predefined: [],
   stats: null,
   chart: null,
   selectedPlant: null,
+  editingPredefined: null,
 };
+
+const coinsState = window.coinsState;
+
+/*
+ * Flujo del estado global (CoinsState)
+ * -----------------------------------
+ * 1. coins-state.js crea window.coinsState antes de este módulo. La sesión se
+ *    valida en el servidor: el frontend no considera autenticado al usuario
+ *    hasta que dashboard.php responde correctamente.
+ * 2. loadCore() guarda usuario, pareja y saldos con setUser(), setPartner() y
+ *    setBalances(). Si falta la pareja, redirige a vincular.html.
+ * 3. loadEvents() y loadPredefined() guardan sus respuestas con setEvents(),
+ *    setFilters() y setPredefinedEvents(). Los formularios y las tablas usan
+ *    el estado local de esta página para representar esos datos.
+ * 4. El selector de estadísticas actualiza chartGranularity y pide al API los
+ *    datos del periodo elegido; renderChart() dibuja la respuesta con Chart.js.
+ * 5. Las acciones de escritura envían cambios al API y vuelven a cargar las
+ *    secciones afectadas. El backend sigue siendo la fuente de verdad.
+ * 6. isAdmin() solo controla la visibilidad del enlace de administración; las
+ *    APIs de administración deben validar el rol en el servidor.
+ */
 
 /* ------------------------------------------------------------------ */
 /* Utilidades                                                          */
@@ -28,6 +53,13 @@ function dateISO(date = new Date()) {
   return local.toISOString().slice(0, 10);
 }
 
+function validISODate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(year, month - 1, day);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+}
+
 function money(value) {
   return Number(value || 0).toLocaleString('es-ES');
 }
@@ -36,12 +68,6 @@ function money(value) {
 function dias(value) {
   const total = Number(value || 0);
   return total === 1 ? '1 día' : `${total} días`;
-}
-
-/** "falta 1 día" / "faltan N días". */
-function faltanDias(value) {
-  const total = Number(value || 0);
-  return total === 1 ? 'falta 1 día' : `faltan ${total} días`;
 }
 
 function put(selector, value) {
@@ -168,6 +194,11 @@ function ownedItems() {
   return new Set((state.garden?.comprados || []).map(String));
 }
 
+function displayPlantName(item) {
+  const key = String(item?.clave || item?.planta_id || item?.item_clave || '').toLowerCase();
+  return key === 'suculenta' ? 'Loto' : (item?.nombre || 'Planta');
+}
+
 /* ------------------------------------------------------------------ */
 /* Render: jardín y resumen                                            */
 /* ------------------------------------------------------------------ */
@@ -182,36 +213,30 @@ function paintPlantCard(suffix, plantEntry, personId) {
 
   put(`#streak-${suffix}`, dias(streak.racha_actual || 0));
 
+  const streakDays = Number(streak.racha_actual || 0);
+  const daysInMilestone = streakDays === 0 ? 0 : ((streakDays - 1) % 7) + 1;
+  const streakProgress = $(`#progress-${suffix}`);
+  if (streakProgress) streakProgress.style.width = `${(daysInMilestone / 7) * 100}%`;
+  put(
+    `#progress-label-${suffix}`,
+    streakDays === 0
+      ? 'Registra un cuidado para empezar'
+      : `${daysInMilestone} de 7 días para el siguiente hito`
+  );
+
   if (!plant) {
     put(`#plant-${suffix}`, '🌱');
     put(`#species-${suffix}`, 'Sin planta elegida');
     put(`#level-${suffix}`, '—');
-    put(`#progress-${suffix}`, '');
-    put(`#progress-label-${suffix}`, 'Elige una planta para empezar');
     return;
   }
 
   const stage = Number(plant.etapa || 0);
-  const stages = state.plants?.etapas || [];
-  const nextStage = stages[stage + 1];
 
   put(`#plant-${suffix}`, plant.emoji || '🌱');
-  put(`#species-${suffix}`, `${plant.nombre || 'Planta'} · ${plant.etapa_nombre || ''}`);
+  put(`#species-${suffix}`, `${displayPlantName(plant)} · ${plant.etapa_nombre || ''}`);
   put(`#level-${suffix}`, `Nivel ${stage + 1}`);
 
-  const progress = $(`#progress-${suffix}`);
-  if (progress) progress.style.width = `${Math.max(0, Math.min(100, Number(plant.progreso_etapa || 0)))}%`;
-
-  if (plant.completada) {
-    put(`#progress-label-${suffix}`, '¡En plena floración!');
-  } else if (nextStage) {
-    put(
-      `#progress-label-${suffix}`,
-      `${dias(plant.progreso_dias)} · ${faltanDias(plant.dias_para_siguiente)} para ${nextStage.nombre}`
-    );
-  } else {
-    put(`#progress-label-${suffix}`, `${dias(plant.progreso_dias)} de cuidado`);
-  }
 }
 
 function renderDash() {
@@ -219,6 +244,8 @@ function renderDash() {
   const otro = partner();
 
   put('#header-user', yo.nombre || 'Mi cuenta');
+  const adminLink = $('#admin-link');
+  if (adminLink) adminLink.hidden = !coinsState?.isAdmin();
   put('#name-me', yo.nombre || 'Tú');
   put('#name-partner', otro.nombre || 'Tu pareja');
 
@@ -299,6 +326,7 @@ function renderEvents() {
 
     const row = document.createElement('article');
     row.className = 'event-row';
+    if (event.anulado) row.classList.add('event-annulled');
 
     const symbol = document.createElement('span');
     symbol.className = `event-symbol ${isIncome ? 'income' : 'expense'}`;
@@ -308,7 +336,7 @@ function renderEvents() {
     detail.className = 'event-detail';
 
     const title = document.createElement('b');
-    title.textContent = event.nombre || 'Movimiento';
+    title.textContent = `${event.nombre || 'Movimiento'}${event.anulado ? ' · Anulado' : ''}`;
 
     const meta = document.createElement('small');
     const personName = event.beneficiario_nombre || event.usuario_nombre || 'Alguien';
@@ -328,7 +356,7 @@ function renderEvents() {
 }
 
 async function loadEvents() {
-  const params = new URLSearchParams({ orden: 'fecha', dir: 'desc', limite: '200' });
+  const params = new URLSearchParams({ orden: $('#sort-events')?.value || 'fecha', dir: $('#sort-direction')?.value || 'desc', limite: '200' });
 
   const person = $('#filter-person')?.value || 'all';
   if (person === 'me') params.set('afectado_id', String(miId()));
@@ -338,16 +366,83 @@ async function loadEvents() {
   if (type === 'income') params.set('efecto', 'suma');
   if (type === 'expense') params.set('efecto', 'resta');
 
+  const month = $('#filter-month')?.value || '';
+  let from = $('#filter-from')?.value || '';
+  let to = $('#filter-to')?.value || '';
+  if (month) {
+    const [year, monthNumber] = month.split('-').map(Number);
+    from = `${month}-01`;
+    to = `${month}-${String(new Date(year, monthNumber, 0).getDate()).padStart(2, '0')}`;
+  }
+  if ((from && !validISODate(from)) || (to && !validISODate(to))) {
+    toast('Revisa el rango de fechas del filtro.');
+    return;
+  }
+  if (from && to && from > to) {
+    toast('La fecha «Desde» no puede ser posterior a «Hasta».');
+    return;
+  }
+  if (from) params.set('desde', from);
+  if (to) params.set('hasta', to);
+
+  const annulled = $('#filter-annulled')?.value || 'false';
+  if (annulled !== 'all') params.set('anulado', annulled);
+
   const search = ($('#search-events')?.value || '').trim();
   if (search) params.set('nombre', search);
+
+  coinsState?.setFilters({
+    person, effect: type, startDate: from, endDate: to, month, search, annulled,
+    sort: params.get('orden'), direction: params.get('dir'),
+  });
 
   const response = await api(`eventos_list.php?${params.toString()}`);
 
   state.events.items = Array.isArray(response.data) ? response.data : [];
   state.events.total = Number(response.meta?.total ?? state.events.items.length);
+  coinsState?.setEvents(state.events.items);
 
   renderEvents();
   put('#event-count', money(state.events.total));
+}
+
+function renderPredefinedOptions() {
+  const select = $('#event-predefined');
+  if (!select) return;
+  select.replaceChildren(new Option('Elegir un movimiento…', ''));
+  state.predefined.forEach((item) => select.add(new Option(`${item.nombre} · ${money(item.coste)} coins`, String(item.id))));
+}
+
+function renderPredefinedList() {
+  const list = $('#predefined-list');
+  if (!list) return;
+  list.replaceChildren();
+  if (state.predefined.length === 0) {
+    const empty = document.createElement('p');
+    empty.className = 'muted';
+    empty.textContent = 'Aún no hay movimientos guardados.';
+    list.append(empty);
+  }
+  state.predefined.forEach((item) => {
+    const row = document.createElement('div');
+    row.className = 'predefined-row';
+    const label = document.createElement('span');
+    label.textContent = `${item.nombre} · ${money(item.coste)} coins · ${item.efecto === 'suma' ? 'Ingreso' : 'Gasto'}`;
+    const edit = document.createElement('button');
+    edit.type = 'button'; edit.dataset.editPredefined = item.id; edit.textContent = 'Editar';
+    const remove = document.createElement('button');
+    remove.type = 'button'; remove.dataset.deletePredefined = item.id; remove.textContent = 'Eliminar';
+    row.append(label, edit, remove);
+    list.append(row);
+  });
+}
+
+async function loadPredefined() {
+  const response = await api('predefinidos_list.php');
+  state.predefined = Array.isArray(response.data) ? response.data : [];
+  coinsState?.setPredefinedEvents(state.predefined);
+  renderPredefinedOptions();
+  renderPredefinedList();
 }
 
 /* ------------------------------------------------------------------ */
@@ -362,7 +457,7 @@ function renderShop() {
   put('#shop-wallet', money(saldo(miId())));
 
   const owned = ownedItems();
-  const catalogo = state.garden?.catalogo || [];
+  const catalogo = (state.garden?.catalogo || []).filter((item) => item.tipo === 'planta');
 
   catalogo.forEach((item) => {
     const key = String(item.clave || '');
@@ -376,13 +471,13 @@ function renderShop() {
     art.textContent = item.emoji || '🌼';
 
     const name = document.createElement('b');
-    name.textContent = item.nombre || key;
+    name.textContent = displayPlantName(item);
 
     const description = document.createElement('small');
     description.textContent = item.descripcion || '';
 
     const type = document.createElement('small');
-    type.textContent = item.tipo === 'planta' ? 'Planta' : 'Adorno';
+    type.textContent = 'Planta';
 
     const button = document.createElement('button');
     button.type = 'button';
@@ -412,7 +507,7 @@ function renderInventory() {
 
   list.replaceChildren();
 
-  const inventario = state.garden?.inventario || [];
+  const inventario = (state.garden?.inventario || []).filter((item) => item.tipo === 'planta');
   const empty = $('#inventory-empty');
   if (empty) empty.hidden = inventario.length > 0;
 
@@ -424,7 +519,7 @@ function renderInventory() {
     art.textContent = item.emoji || '🌼';
 
     const name = document.createElement('b');
-    name.textContent = item.nombre || item.item_clave;
+    name.textContent = displayPlantName(item);
 
     const author = document.createElement('small');
     author.textContent = `por ${item.comprado_por_nombre || 'alguien'}`;
@@ -432,6 +527,7 @@ function renderInventory() {
     chip.append(art, name, author);
     list.append(chip);
   });
+
 }
 
 /* ------------------------------------------------------------------ */
@@ -471,7 +567,7 @@ function renderPlantChoices() {
     emoji.textContent = plant.emoji || '🌱';
 
     const name = document.createElement('b');
-    name.textContent = plant.nombre || key;
+    name.textContent = displayPlantName(plant);
 
     const description = document.createElement('small');
     description.textContent = plant.descripcion || '';
@@ -648,6 +744,10 @@ function renderChart(stats) {
 
   const rows = stats?.data || [];
   const labels = rows.map((row) => row.etiqueta || row.periodo);
+  const people = [
+    { id: miId(), name: me().nombre || 'Yo', color: '#75b99b' },
+    { id: parejaId(), name: partner().nombre || 'Mi pareja', color: '#e98b7d' },
+  ];
 
   if (state.chart) state.chart.destroy();
 
@@ -655,29 +755,12 @@ function renderChart(stats) {
     type: 'bar',
     data: {
       labels,
-      datasets: [
-        {
-          label: 'Ingresos',
-          data: rows.map((row) => Number(row.total_suma || 0)),
-          backgroundColor: '#75b99b',
-          borderRadius: 6,
-        },
-        {
-          label: 'Gastos',
-          data: rows.map((row) => Number(row.total_resta || 0)),
-          backgroundColor: '#e98b7d',
-          borderRadius: 6,
-        },
-        {
-          label: 'Neto',
-          type: 'line',
-          data: rows.map((row) => Number(row.neto || 0)),
-          borderColor: '#43896d',
-          backgroundColor: '#43896d',
-          tension: 0.3,
-          pointRadius: 3,
-        },
-      ],
+      datasets: people.map((person) => ({
+        label: `Gastos · ${person.name}`,
+        data: rows.map((row) => Number((row.por_usuario || []).find((entry) => Number(entry.usuario_id) === person.id)?.resta || 0)),
+        backgroundColor: person.color,
+        borderRadius: 6,
+      })),
     },
     options: {
       responsive: true,
@@ -724,6 +807,10 @@ async function loadCore() {
   state.achievements = Array.isArray(state.dash.logros) ? state.dash.logros : [];
   state.memories = Array.isArray(state.dash.recuerdos) ? state.dash.recuerdos : [];
 
+  coinsState?.setUser(state.dash.usuario || null);
+  coinsState?.setPartner(state.dash.pareja || null);
+  coinsState?.setBalances(saldo(miId()), saldo(parejaId()));
+
   renderDash();
   renderShop();
   renderInventory();
@@ -737,7 +824,7 @@ async function refreshAll() {
   const ready = await loadCore();
   if (!ready) return;
 
-  const extras = await Promise.allSettled([loadEvents(), loadStats()]);
+  const extras = await Promise.allSettled([loadEvents(), loadStats(), loadPredefined()]);
   const failed = extras.find((result) => result.status === 'rejected');
   if (failed) throw failed.reason;
 }
@@ -756,6 +843,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   if ($('#event-form')?.elements?.date) $('#event-form').elements.date.value = today;
   if ($('#memory-form')?.elements?.date) $('#memory-form').elements.date.value = today;
+  if ($('#recharge-form')?.elements?.date) $('#recharge-form').elements.date.value = today;
+  coinsState?.setChartGranularity($('#chart-period')?.value || 'mes');
 
   try {
     await refreshAll();
@@ -781,10 +870,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         state.dash.streak = { ...(state.dash.streak || {}), ...response.data };
       }
 
-      renderDash();
+      // Recarga el progreso de la planta actualizado por el check-in y deja
+      // que la barra anime su avance con el nuevo porcentaje.
+      await loadCore();
       toast(response.message || 'Cuidado registrado');
-
-      refreshAll().catch((error) => toast(error.message));
     } catch (error) {
       button.disabled = false;
       button.textContent = previousText;
@@ -810,8 +899,17 @@ document.addEventListener('DOMContentLoaded', async () => {
       return;
     }
 
-    if (!Number.isInteger(amount) || amount < 1 || amount > MAX_COINS) {
-      toast(`La cantidad debe estar entre 1 y ${MAX_COINS} coins.`);
+    if (!validISODate(date)) {
+      toast('Elige una fecha válida para el movimiento.');
+      return;
+    }
+
+    if (!Number.isInteger(amount) || amount < 1) {
+      toast('La cantidad debe ser un número entero mayor que cero.');
+      return;
+    }
+    if (!['me', 'partner'].includes(person) || !['income', 'expense'].includes(type)) {
+      toast('Selecciona una persona y un efecto válidos.');
       return;
     }
 
@@ -824,17 +922,107 @@ document.addEventListener('DOMContentLoaded', async () => {
           importe: amount,
           tipo: type === 'income' ? 'income' : 'expense',
           persona: person === 'partner' ? 'partner' : 'me',
+          predefinido_id: data.get('predefined') || null,
         },
       });
 
       form.reset();
       if (form.elements.date) form.elements.date.value = today;
+      if (form.elements.predefined) form.elements.predefined.value = '';
 
       await refreshAll();
       toast(response.message || 'Movimiento guardado');
     } catch (error) {
       toast(error.message);
     }
+  });
+
+  $('#event-predefined')?.addEventListener('change', (event) => {
+    const item = state.predefined.find((entry) => String(entry.id) === event.target.value);
+    if (!item) return;
+    const form = $('#event-form');
+    form.elements.title.value = item.nombre || '';
+    form.elements.amount.value = item.coste || '';
+    form.elements.type.value = item.efecto === 'suma' ? 'income' : 'expense';
+  });
+
+  $('#predefined-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const name = String(data.get('name') || '').trim();
+    const amount = Number(data.get('amount'));
+    const effect = String(data.get('effect') || 'resta');
+    if (!name || !Number.isInteger(amount) || amount <= 0 || !['suma', 'resta'].includes(effect)) {
+      toast('Completa el nombre, un coste mayor que cero y el efecto.');
+      return;
+    }
+    const payload = { nombre: name, coste: amount, efecto: effect };
+    if (state.editingPredefined) payload.id = state.editingPredefined;
+    try {
+      const endpoint = state.editingPredefined ? 'predefinido_update.php' : 'predefinido_create.php';
+      const response = await api(endpoint, { method: 'POST', body: payload });
+      state.editingPredefined = null;
+      form.reset();
+      form.querySelector('button[type="submit"]').textContent = 'Guardar predefinido';
+      await loadPredefined();
+      toast(response.message || 'Predefinido guardado');
+    } catch (error) { toast(error.message); }
+  });
+
+  $('#predefined-list')?.addEventListener('click', async (event) => {
+    const edit = event.target.closest('[data-edit-predefined]');
+    const remove = event.target.closest('[data-delete-predefined]');
+    if (edit) {
+      const item = state.predefined.find((entry) => String(entry.id) === edit.dataset.editPredefined);
+      if (!item) return;
+      const form = $('#predefined-form');
+      form.elements.name.value = item.nombre || '';
+      form.elements.amount.value = item.coste || '';
+      form.elements.effect.value = item.efecto || 'resta';
+      state.editingPredefined = Number(item.id);
+      form.querySelector('button[type="submit"]').textContent = 'Actualizar predefinido';
+      form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } else if (remove) {
+      if (!window.confirm('¿Eliminar este predefinido?')) return;
+      try {
+        const response = await api('predefinido_delete.php', { method: 'POST', body: { id: Number(remove.dataset.deletePredefined) } });
+        if (state.editingPredefined === Number(remove.dataset.deletePredefined)) {
+          state.editingPredefined = null;
+          $('#predefined-form').reset();
+          $('#predefined-form').querySelector('button[type="submit"]').textContent = 'Guardar predefinido';
+        }
+        await loadPredefined();
+        toast(response.message || 'Predefinido eliminado');
+      } catch (error) { toast(error.message); }
+    }
+  });
+
+  $('#recharge-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const amount = Number(data.get('amount'));
+    const person = String(data.get('person') || '');
+    const date = String(data.get('date') || '');
+    if (!Number.isInteger(amount) || amount <= 0) {
+      toast('El importe de la recarga debe ser mayor que cero.');
+      return;
+    }
+    if (!validISODate(date) || !['me', 'partner'].includes(person)) {
+      toast('Selecciona una persona y una fecha válida.');
+      return;
+    }
+    try {
+      const response = await api('recarga_create.php', {
+        method: 'POST',
+        body: { importe: amount, usuario_id: person === 'partner' ? parejaId() : miId(), fecha: date, motivo: String(data.get('reason') || '').trim() },
+      });
+      form.reset();
+      if (form.elements.date) form.elements.date.value = today;
+      await refreshAll();
+      toast(response.message || 'Recarga registrada');
+    } catch (error) { toast(error.message); }
   });
 
   /* Compra en la tienda */
@@ -896,15 +1084,34 @@ document.addEventListener('DOMContentLoaded', async () => {
     loadEvents().catch((error) => toast(error.message));
   });
 
+  ['#filter-from', '#filter-to', '#filter-month', '#filter-annulled', '#sort-events', '#sort-direction'].forEach((selector) => {
+    $(selector)?.addEventListener('change', (event) => {
+      if (selector === '#filter-month' && event.target.value) {
+        $('#filter-from').value = '';
+        $('#filter-to').value = '';
+      } else if (selector === '#filter-from' || selector === '#filter-to') {
+        $('#filter-month').value = '';
+      }
+      loadEvents().catch((error) => toast(error.message));
+    });
+  });
+
   $('#reset-filters')?.addEventListener('click', () => {
     if ($('#search-events')) $('#search-events').value = '';
     if ($('#filter-person')) $('#filter-person').value = 'all';
     if ($('#filter-type')) $('#filter-type').value = 'all';
+    if ($('#filter-from')) $('#filter-from').value = '';
+    if ($('#filter-to')) $('#filter-to').value = '';
+    if ($('#filter-month')) $('#filter-month').value = '';
+    if ($('#filter-annulled')) $('#filter-annulled').value = 'false';
+    if ($('#sort-events')) $('#sort-events').value = 'fecha';
+    if ($('#sort-direction')) $('#sort-direction').value = 'desc';
     loadEvents().catch((error) => toast(error.message));
   });
 
   /* Gráfica */
   $('#chart-period')?.addEventListener('change', () => {
+    coinsState?.setChartGranularity($('#chart-period').value);
     loadStats().catch((error) => toast(error.message));
   });
 

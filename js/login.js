@@ -45,7 +45,7 @@ if (loginForm) {
 
             // Redirigir según si el usuario tiene pareja
             if (result.data.tiene_pareja) {
-                window.location.href = "app.html";
+                window.location.href = "app.php";
             } else {
                 window.location.href = "vincular.html";
             }

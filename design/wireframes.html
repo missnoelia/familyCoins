@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wireframes · FamilyCoins</title>
+  <style>
+    :root { color-scheme: light; --ink:#25382d; --muted:#69786c; --line:#b8c5b8; --paper:#f7f8f3; --white:#fff; --accent:#75977a; --soft:#eaf0e8; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--paper); color:var(--ink); font:15px/1.5 Arial,sans-serif; }
+    main { width:min(1120px,94%); margin:auto; padding:36px 0 64px; }
+    h1 { margin:0 0 8px; font-size:clamp(28px,5vw,42px); }
+    h2 { margin:0 0 5px; font-size:22px; }
+    h3 { margin:0 0 12px; font-size:16px; }
+    p { margin:0 0 16px; color:var(--muted); }
+    .intro { margin-bottom:30px; }
+    .frame { margin:24px 0; padding:20px; border:1px solid var(--line); border-radius:18px; background:var(--white); }
+    .frame-label { margin-bottom:15px; color:var(--muted); font-size:12px; font-weight:bold; letter-spacing:.12em; text-transform:uppercase; }
+    .mock { overflow:hidden; border:1px solid var(--line); border-radius:12px; background:#fff; }
+    .bar { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:13px 16px; border-bottom:1px solid var(--line); background:#f4f6f1; }
+    .brand { font-weight:bold; }
+    .nav { display:flex; flex-wrap:wrap; gap:14px; color:var(--muted); font-size:13px; }
+    .content { padding:18px; }
+    .hero { display:grid; grid-template-columns:1.3fr .7fr; align-items:center; gap:18px; padding:30px 22px; background:#f2f5ef; }
+    .hero h3 { font-size:25px; }
+    .illustration { display:grid; min-height:130px; place-items:center; border:1px dashed var(--line); border-radius:12px; color:var(--muted); text-align:center; }
+    .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+    .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-top:14px; }
+    .grid.two { grid-template-columns:repeat(2,1fr); }
+    .box { min-height:60px; padding:12px; border:1px dashed var(--line); border-radius:9px; background:#fff; }
+    .box strong { display:block; margin-bottom:5px; }
+    .button, .field { display:block; min-height:40px; padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--ink); }
+    .button { display:inline-flex; align-items:center; justify-content:center; background:var(--soft); font-weight:bold; }
+    .button.primary { border-color:var(--accent); background:var(--accent); color:#fff; }
+    .field { width:100%; margin-top:6px; }
+    label { display:block; margin:0 0 12px; color:var(--muted); font-size:13px; }
+    .auth { width:min(430px,100%); margin:16px auto; padding:24px; border:1px solid var(--line); border-radius:14px; }
+    .auth .button { width:100%; margin-top:4px; }
+    .steps { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:12px; }
+    .mobile { width:min(375px,100%); margin:auto; border:7px solid #dfe5dc; border-radius:24px; }
+    .mobile .bar { padding:12px; }
+    .mobile .content { padding:12px; }
+    .mobile .hero { grid-template-columns:1fr; padding:18px; }
+    .mobile .illustration { min-height:90px; }
+    .mobile .grid, .mobile .grid.two, .mobile .steps { grid-template-columns:1fr; }
+    .mobile .nav { display:none; }
+    .mobile .box { min-height:50px; }
+    .note { padding:12px 14px; border-left:3px solid var(--accent); background:var(--soft); color:var(--muted); font-size:13px; }
+    @media (max-width:650px) { main { padding-top:24px; } .frame { padding:12px; } .hero { grid-template-columns:1fr; } .grid, .grid.two, .steps { grid-template-columns:1fr; } .nav { display:none; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="intro">
+      <h1>Wireframes de FamilyCoins</h1>
+      <p>Esquemas de estructura y navegación previos al diseño visual. No están conectados a la API; la interfaz funcional vive en las páginas principales del proyecto.</p>
+      <div class="note">Vistas contempladas: landing pública, login, vinculación de pareja y aplicación. Los bloques apilados representan el comportamiento en móvil.</div>
+    </header>
+
+    <section class="frame" id="landing">
+      <div class="frame-label">01 · Landing pública</div>
+      <div class="mock">
+        <div class="bar"><span class="brand">FamilyCoins</span><nav class="nav"><span>Cómo funciona</span><span>Funciones</span><span>Preguntas</span></nav><span class="button">Entrar</span></div>
+        <div class="content">
+          <div class="hero"><div><h3>Un espacio compartido para vuestros planes</h3><p>Presentación breve del producto y llamada a crear una cuenta.</p><div class="row"><span class="button primary">Crear cuenta</span><span class="button">Iniciar sesión</span></div></div><div class="illustration">Ilustración / vista previa del jardín</div></div>
+          <div class="steps"><div class="box"><strong>1 · Crear cuenta</strong><small>Registro y código personal</small></div><div class="box"><strong>2 · Vincular pareja</strong><small>Conexión por código</small></div><div class="box"><strong>3 · Compartir planes</strong><small>Coins, actividad y racha</small></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="frame" id="login">
+      <div class="frame-label">02 · Login</div>
+      <div class="mock content"><div class="auth"><h2>Iniciar sesión</h2><p>Acceso a la cuenta personal.</p><label>Correo electrónico<input class="field" type="email" placeholder="nombre@correo.com"></label><label>Contraseña<input class="field" type="password" placeholder="Contraseña"></label><div class="box">Mensaje de error o estado del formulario</div><span class="button primary">Iniciar sesión</span><p style="margin:14px 0 0">¿No tienes cuenta? Crear cuenta</p></div></div>
+    </section>
+
+    <section class="frame" id="vincular">
+      <div class="frame-label">03 · Vincular pareja</div>
+      <div class="mock content"><div class="auth"><h2>Vincular pareja</h2><p>Escribe el código personal de la otra cuenta.</p><div class="box"><strong>Tu código</strong>ABC1234</div><label>Código de la otra cuenta<input class="field" type="text" placeholder="ABC1234" maxlength="7"></label><div class="box">Ayuda, error de formato o confirmación de vínculo</div><span class="button primary">Vincular cuentas</span><p style="margin:14px 0 0">Cambiar de cuenta · cerrar sesión</p></div></div>
+    </section>
+
+    <section class="frame" id="app">
+      <div class="frame-label">04 · Aplicación principal · escritorio</div>
+      <div class="mock">
+        <div class="bar"><span class="brand">FamilyCoins</span><nav class="nav"><span>Jardín</span><span>Actividad</span><span>Estadísticas</span><span>Recuerdos</span></nav><span class="button">Cuenta / salir</span></div>
+        <div class="content">
+          <div class="box"><strong>Bienvenida</strong>Usuario · fecha · acceso de administración según rol</div>
+          <div class="grid"><div class="box"><strong>Saldo conjunto</strong>Saldo actual</div><div class="box"><strong>Actividad</strong>Movimientos registrados</div><div class="box"><strong>Racha</strong>Progreso compartido</div></div>
+          <div class="grid two"><div class="box"><strong>Jardín</strong>Plantas, crecimiento y cuidado diario</div><div class="box"><strong>Actividad y filtros</strong>Persona · efecto · fechas · búsqueda · anulados · orden</div></div>
+          <div class="grid two"><div class="box"><strong>Formularios</strong>Evento con predefinido, coste, fecha, usuario y efecto</div><div class="box"><strong>Gestión</strong>Predefinidos y recargas</div></div>
+          <div class="grid two"><div class="box"><strong>Estadísticas</strong>Gráfica por mes, trimestre o año</div><div class="box"><strong>Recuerdos y fechas</strong>Momentos compartidos</div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="frame">
+      <div class="frame-label">Aplicación principal · móvil</div>
+      <div class="mock mobile"><div class="bar"><span class="brand">FamilyCoins</span><span class="button">Menú</span></div><div class="content"><div class="box"><strong>Bienvenida</strong>Usuario · fecha</div><div class="grid"><div class="box"><strong>Saldo</strong>Coins compartidos</div><div class="box"><strong>Racha</strong>Progreso</div></div><div class="box" style="margin-top:10px"><strong>Jardín</strong>Plantas y cuidado diario</div><div class="box" style="margin-top:10px"><strong>Actividad</strong>Filtros y movimientos</div><div class="box" style="margin-top:10px"><strong>Nuevo movimiento</strong>Formulario apilado</div><div class="box" style="margin-top:10px"><strong>Gráfica</strong>Selector de periodo</div></div></div>
+    </section>
+  </main>
+</body>
+</html>

@@ -39,7 +39,7 @@ async function cargarDatos() {
         }
 
         if (result.data.tiene_pareja) {
-            window.location.href = "app.html";
+            window.location.href = "app.php";
             return;
         }
 
@@ -164,7 +164,7 @@ vincularForm.addEventListener("submit", async (event) => {
         mostrarExito("¡Cuentas vinculadas correctamente! Ya podéis compartir vuestro jardín.");
 
         setTimeout(() => {
-            window.location.href = "app.html";
+            window.location.href = "app.php";
         }, 1500);
 
     } catch (error) {

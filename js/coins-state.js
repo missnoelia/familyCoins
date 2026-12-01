@@ -33,11 +33,13 @@ class CoinsState {
             endDate: "",
             month: "",
             search: "",
-            annulled: "no"
+            annulled: "false",
+            sort: "fecha",
+            direction: "desc"
         };
 
         // Periodo de las gráficas
-        this.chartGranularity = "month";
+        this.chartGranularity = "mes";
 
         // Estado de sesión
         this.isLoggedIn = false;
@@ -99,7 +101,10 @@ class CoinsState {
         const validGranularities = [
             "month",
             "quarter",
-            "year"
+            "year",
+            "mes",
+            "trimestre",
+            "ano"
         ];
 
         if (validGranularities.includes(granularity)) {
@@ -132,6 +137,11 @@ class CoinsState {
 
         this.events = [];
         this.predefinedEvents = [];
+        this.filters = {
+            person: "all", effect: "all", startDate: "", endDate: "", month: "",
+            search: "", annulled: "false", sort: "fecha", direction: "desc"
+        };
+        this.chartGranularity = "mes";
 
         this.isLoggedIn = false;
         this.hasPartner = false;
@@ -139,5 +149,6 @@ class CoinsState {
     }
 }
 
-// Crear una única instancia global
+// Exponer la clase y su instancia global para que la app comparta un estado.
+window.CoinsState = CoinsState;
 window.coinsState = new CoinsState();

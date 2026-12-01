@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FamilyCoins | Superadmin</title>
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <div class="admin-shell">
+    <header class="admin-header">
+      <div>
+        <span class="brand">✿ FamilyCoins</span>
+        <p>Panel de administración</p>
+      </div>
+      <a href="../app.php" class="back-link">Volver a la aplicación</a>
+    </header>
+
+    <main>
+      <section class="intro">
+        <p class="eyebrow">ADMINISTRACIÓN GLOBAL</p>
+        <h1>Panel de superadmin</h1>
+        <p>Resumen general y gestión de usuarios y parejas.</p>
+      </section>
+
+      <section class="stats-grid" id="stats">
+        <article class="stat-card">
+          <span>Usuarios</span>
+          <strong id="total-users">—</strong>
+          <small id="active-users">Activos: —</small>
+          <small id="active-admins">Superadmins activos: —</small>
+        </article>
+
+        <article class="stat-card">
+          <span>Parejas</span>
+          <strong id="total-couples">—</strong>
+          <small>Vinculaciones registradas</small>
+        </article>
+
+        <article class="stat-card">
+          <span>Eventos</span>
+          <strong id="total-events">—</strong>
+          <small id="active-events">Activos: —</small>
+        </article>
+
+        <article class="stat-card">
+          <span>Recargas</span>
+          <strong id="total-recharges">—</strong>
+          <small id="recharge-amount">Importe: —</small>
+        </article>
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading">
+          <div>
+            <h2>Usuarios</h2>
+            <p>Busca, crea, edita y desactiva cuentas.</p>
+          </div>
+          <button id="new-user" type="button">Nuevo usuario</button>
+        </div>
+
+        <form id="user-form" class="admin-form" hidden>
+          <h3 id="user-form-title">Crear usuario</h3>
+          <input type="hidden" name="id">
+          <label>Nombre<input name="nombre" maxlength="100" required></label>
+          <label>Email<input name="email" type="email" maxlength="150" required></label>
+          <label>Contraseña <small id="password-help">Mínimo 4 caracteres y una mayúscula</small><input name="password" type="password" minlength="4" autocomplete="new-password"></label>
+          <div class="form-row">
+            <label>Rol<select name="rol"><option value="usuario">Usuario</option><option value="superadmin">Superadmin</option></select></label>
+            <label>Estado<select name="activo"><option value="true">Activo</option><option value="false">Inactivo</option></select></label>
+          </div>
+          <div class="form-row">
+            <label>Saldo inicial<input name="saldo_inicial" type="number" min="0" step="1"></label>
+            <label>Fecha de nacimiento<input name="fecha_nacimiento" type="date"></label>
+          </div>
+          <div class="form-actions">
+            <button type="submit" id="save-user">Crear usuario</button>
+            <button type="button" class="secondary" id="cancel-user">Cancelar</button>
+          </div>
+        </form>
+
+        <div class="toolbar">
+          <input id="user-search" type="search" placeholder="Buscar usuario...">
+          <button id="search-users" type="button">Buscar</button>
+          <button id="reload-users" type="button" class="secondary">Actualizar</button>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Usuario</th>
+                <th>Rol</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="users-table">
+              <tr><td colspan="5">Cargando usuarios...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading">
+          <div>
+            <h2>Parejas</h2>
+            <p>Consulta, crea, corrige o elimina vinculaciones.</p>
+          </div>
+        </div>
+
+        <form id="couple-form" class="admin-form">
+          <h3 id="couple-form-title">Crear o cambiar una pareja</h3>
+          <input type="hidden" name="id">
+          <div class="form-row">
+            <label>Primer usuario<select id="couple-user-one" name="usuario_1_id" required></select></label>
+            <label>Segundo usuario<select id="couple-user-two" name="usuario_2_id" required></select></label>
+          </div>
+          <p class="form-hint">Si alguno ya tiene pareja, al guardar se sustituirá su vinculación actual.</p>
+          <div class="form-actions">
+            <button type="submit" id="save-couple">Guardar vinculación</button>
+            <button type="button" class="secondary" id="cancel-couple" hidden>Cancelar edición</button>
+          </div>
+        </form>
+
+        <div class="toolbar">
+          <input id="couple-search" type="search" placeholder="Buscar pareja...">
+          <button id="search-couples" type="button">Buscar</button>
+          <button id="reload-couples" type="button" class="secondary">Actualizar</button>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Información</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="couples-table">
+              <tr><td colspan="3">Cargando parejas...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading">
+          <div>
+            <h2>Eventos globales</h2>
+            <p>Consulta los últimos movimientos de todas las cuentas.</p>
+          </div>
+        </div>
+        <div class="toolbar admin-filters">
+          <input id="event-search" type="search" placeholder="Buscar movimiento...">
+          <input id="event-from" type="date" aria-label="Desde">
+          <input id="event-to" type="date" aria-label="Hasta">
+          <select id="event-effect" aria-label="Efecto">
+            <option value="">Todos los efectos</option>
+            <option value="resta">Gastos</option>
+            <option value="suma">Ingresos</option>
+          </select>
+          <select id="event-annulled" aria-label="Anulados">
+            <option value="">Todos</option>
+            <option value="false">No anulados</option>
+            <option value="true">Anulados</option>
+          </select>
+          <button id="search-events" type="button">Filtrar</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Fecha</th><th>Nombre</th><th>Persona</th><th>Registrado por</th><th>Efecto</th><th>Coins</th><th>Estado</th></tr></thead>
+            <tbody id="events-table"><tr><td colspan="7">Cargando eventos...</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading">
+          <div>
+            <h2>Recargas globales</h2>
+            <p>Consulta las últimas recargas realizadas.</p>
+          </div>
+        </div>
+        <div class="toolbar admin-filters">
+          <input id="recharge-search" type="search" placeholder="Buscar motivo...">
+          <input id="recharge-from" type="date" aria-label="Desde">
+          <input id="recharge-to" type="date" aria-label="Hasta">
+          <button id="search-recharges" type="button">Filtrar</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Fecha</th><th>Persona</th><th>Motivo</th><th>Importe</th></tr></thead>
+            <tbody id="recharges-table"><tr><td colspan="4">Cargando recargas...</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <div id="admin-message" role="status"></div>
+    </main>
+  </div>
+
+  <script src="admin.js"></script>
+</body>
+</html>

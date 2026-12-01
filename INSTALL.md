@@ -66,11 +66,14 @@ migración del jardín sobre `familycoins` y `familycoins_test`.
 ```powershell
 cmd /c "C:\xampp\mysql\bin\mysql.exe -u root --default-character-set=utf8mb4 familycoins < db\migrations\2026_11_29_jardin.sql"
 cmd /c "C:\xampp\mysql\bin\mysql.exe -u root --default-character-set=utf8mb4 familycoins_test < db\migrations\2026_11_29_jardin.sql"
+cmd /c "C:\xampp\mysql\bin\mysql.exe -u root familycoins < db\migrations\2026_12_01_superadmin_role.sql"
+cmd /c "C:\xampp\mysql\bin\mysql.exe -u root familycoins_test < db\migrations\2026_12_01_superadmin_role.sql"
 ```
 
 La migración es idempotente y compatible con MariaDB 10.4. Añade
 `parejas.titulo_aniversario`, el origen `jardin` de los eventos, el catálogo
 `jardin_items` y el inventario compartido `pareja_inventario`.
+La migración de roles convierte `admin` al rol vigente `superadmin`.
 
 ## 3. Configurar la conexión
 

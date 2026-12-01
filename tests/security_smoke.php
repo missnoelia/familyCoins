@@ -478,7 +478,7 @@ try {
         'email' => 'admin@example.com',
         'password' => 'Password123',
     ], 'admin');
-    esperarEstado('login del superadministrador', 200, $loginAdmin);
+    esperarEstado('login del administrador', 200, $loginAdmin);
 
     $usuarios = http('GET', '/api/admin_usuarios_list.php', null, 'admin');
     esperarEstado('listado de usuarios', 200, $usuarios);

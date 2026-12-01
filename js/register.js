@@ -130,7 +130,7 @@ if (form) {
                 message.className = "success-message";
 
                 setTimeout(() => {
-                    window.location.href = "app.html";
+                    window.location.href = "app.php";
                 }, 3500);
 
                 return;
