@@ -72,7 +72,7 @@
       <a class="active" href="#jardin">Mi jardín</a>
       <a href="#actividad">Actividad</a>
       <a href="#estadisticas">Estadísticas</a>
-      <a href="#recuerdos">Fecha especial</a>
+      <a href="#recuerdos">Recuerdos</a>
     </nav>
 
     <div class="top-actions">
@@ -122,7 +122,7 @@
         <article class="plant-card coral-card">
           <div class="card-label-row">
             <span>TU ESPACIO</span>
-            <button class="edit-plant" data-person="me" aria-label="Cambiar mi planta">✎</button>
+            <button class="edit-plant" id="edit-plant-me" data-person="me" aria-label="Cambiar mi planta">✎</button>
           </div>
           <div class="plant-display">
             <div class="plant-aura"></div>
@@ -154,7 +154,6 @@
         <article class="plant-card green-card">
           <div class="card-label-row">
             <span>TU PAREJA</span>
-            <button class="edit-plant" data-person="partner" aria-label="Cambiar planta de mi pareja">✎</button>
           </div>
           <div class="plant-display">
             <div class="plant-aura"></div>
@@ -251,12 +250,17 @@
       <article class="panel chart-panel">
         <div class="panel-heading compact">
           <div><p class="eyebrow">VUESTRA EVOLUCIÓN</p><h2>El jardín en números</h2></div>
-          <select id="chart-period"><option value="month">Este mes</option><option value="all">Todo el periodo</option></select>
+          <select id="chart-period">
+            <option value="mes">Últimos 12 meses</option>
+            <option value="trimestre">Trimestres</option>
+            <option value="ano">Años</option>
+          </select>
         </div>
         <div class="chart-wrap"><canvas id="activity-chart"></canvas></div>
+        <div id="stats-people" class="stats-people"></div>
       </article>
 
-      <article class="panel anniversary-panel" id="recuerdos">
+      <article class="panel anniversary-panel" id="aniversario">
         <p class="eyebrow">FECHAS PARA CELEBRAR</p>
         <h2>Un jardín lleno de recuerdos</h2>
         <div class="bouquet">💐</div>
@@ -266,6 +270,27 @@
       </article>
     </section>
 
+    <section class="panel memories-panel" id="recuerdos">
+      <div class="panel-heading compact">
+        <div>
+          <p class="eyebrow">LO QUE QUERÉIS RECORDAR</p>
+          <h2>Vuestros recuerdos</h2>
+          <p class="muted">Guardad los momentos que os han hecho crecer.</p>
+        </div>
+        <span class="shop-wallet">✿ <b id="memory-count">0</b></span>
+      </div>
+
+      <form id="memory-form" class="memory-form">
+        <input name="title" maxlength="100" placeholder="Título del recuerdo" required>
+        <input name="date" type="date" required>
+        <input name="note" maxlength="255" placeholder="Una nota bonita..." required>
+        <button class="button button-primary" type="submit">Guardar</button>
+      </form>
+
+      <div id="memory-list" class="memory-list"></div>
+      <p id="memories-empty" class="empty-state" hidden>Todavía no habéis guardado ningún recuerdo.</p>
+    </section>
+
     <section class="bottom-grid">
       <article class="panel shop-panel" id="tienda">
         <div class="panel-heading compact">
@@ -273,6 +298,12 @@
           <span class="shop-wallet">🪙 <b id="shop-wallet">0</b></span>
         </div>
         <div class="shop-grid" id="shop-grid"></div>
+
+        <div class="inventory-strip">
+          <p class="eyebrow">YA ESTÁ EN VUESTRO JARDÍN</p>
+          <div id="inventory-list" class="inventory-list"></div>
+          <p id="inventory-empty" class="empty-state" hidden>Todavía no habéis comprado adornos ni plantas de pago.</p>
+        </div>
       </article>
 
       <article class="panel achievements-panel">

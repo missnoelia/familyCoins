@@ -50,15 +50,31 @@ try {
         }
     }
 
+    $afectadoFiltro = null;
+
+    if (isset($_GET['afectado_id']) && $_GET['afectado_id'] !== '') {
+        $afectadoFiltro = api_entero_positivo($_GET['afectado_id']);
+
+        if ($afectadoFiltro === null) {
+            api_error(400, 'La persona del filtro no es válida.');
+        }
+
+        if (!(new Event($db))->pertenecePareja($usuarioId, $afectadoFiltro)) {
+            api_error(403, 'No puedes consultar las estadísticas de esa persona.');
+        }
+    }
+
     $resultado = (new Stats($db))->getEstadisticas(
         $usuarioId,
         $granularidad,
         $desde,
         $hasta,
-        $usuarioFiltro
+        $usuarioFiltro,
+        $afectadoFiltro
     );
 
     $resultado['meta']['usuario_id'] = $usuarioFiltro;
+    $resultado['meta']['afectado_id'] = $afectadoFiltro;
 
     api_responder(200, [
         'success' => true,

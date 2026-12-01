@@ -21,6 +21,63 @@ class Event
     }
 
     /**
+     * Calcula el usuario al que afecta realmente el evento.
+     *
+     * Un evento de resta descuenta el coste a su titular; uno de suma acredita
+     * el coste a la pareja del titular. Esta regla se centraliza aquí para que
+     * el historial y las estadísticas no la dupliquen.
+     *
+     * @param array<int, int> $parejaMap Mapa usuario_id => pareja_id.
+     */
+    public static function beneficiarioId(int $titularId, string $efecto, array $parejaMap): int
+    {
+        if (strtolower($efecto) === 'suma' && isset($parejaMap[$titularId])) {
+            return $parejaMap[$titularId];
+        }
+
+        return $titularId;
+    }
+
+    /**
+     * Añade `beneficiario_id` y `beneficiario_nombre` a una lista de eventos.
+     *
+     * @param array<int, array<string, mixed>> $eventos
+     * @return array<int, array<string, mixed>>
+     */
+    public function anotarBeneficiario(array $eventos): array
+    {
+        if ($eventos === []) {
+            return [];
+        }
+
+        $titulares = [];
+
+        foreach ($eventos as $evento) {
+            $titulares[(int) $evento['usuario_id']] = true;
+        }
+
+        $titulares = array_keys($titulares);
+        $parejaMap = $this->getParejaMap($titulares);
+        $ids = array_values(array_unique(array_merge($titulares, array_values($parejaMap))));
+        $nombres = $this->getNombres($ids);
+
+        foreach ($eventos as &$evento) {
+            $beneficiarioId = self::beneficiarioId(
+                (int) $evento['usuario_id'],
+                (string) ($evento['efecto'] ?? ''),
+                $parejaMap
+            );
+
+            $evento['beneficiario_id'] = $beneficiarioId;
+            $evento['beneficiario_nombre'] = $nombres[$beneficiarioId] ?? '';
+        }
+
+        unset($evento);
+
+        return $eventos;
+    }
+
+    /**
      * Consulta los eventos de la pareja aplicando filtros y ordenación.
      *
      * Filtros admitidos: usuario_id, efecto, desde, hasta, nombre, anulado,
@@ -115,9 +172,22 @@ class Event
 
         $stmt->execute();
 
-        $eventos = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $eventos = array_map(
+            static fn (array $evento): array => self::normalizarEvento($evento),
+            $stmt->fetchAll(PDO::FETCH_ASSOC)
+        );
 
-        return array_map(static fn (array $evento): array => self::normalizarEvento($evento), $eventos);
+        $eventos = $this->anotarBeneficiario($eventos);
+
+        if (isset($filtros['afectado_id'])) {
+            $afectadoId = (int) $filtros['afectado_id'];
+            $eventos = array_values(array_filter(
+                $eventos,
+                static fn (array $evento): bool => (int) $evento['beneficiario_id'] === $afectadoId
+            ));
+        }
+
+        return $eventos;
     }
 
     /**
@@ -241,7 +311,11 @@ class Event
 
         $evento = $stmt->fetch(PDO::FETCH_ASSOC);
 
-        return $evento ? self::normalizarEvento($evento) : null;
+        if ($evento === false) {
+            return null;
+        }
+
+        return $this->anotarBeneficiario([self::normalizarEvento($evento)])[0];
     }
 
     /**
@@ -418,5 +492,92 @@ class Event
             || $valor === '1'
             || $valor === 't'
             || $valor === 'true';
+    }
+
+    /**
+     * Mapa usuario_id => pareja_id para los usuarios indicados.
+     *
+     * @param array<int, int> $usuarios
+     * @return array<int, int>
+     */
+    private function getParejaMap(array $usuarios): array
+    {
+        if ($usuarios === []) {
+            return [];
+        }
+
+        $placeholdersA = [];
+        $placeholdersB = [];
+        $parametros = [];
+
+        foreach (array_values($usuarios) as $indice => $usuarioId) {
+            $placeholdersA[] = ':usuario_a_' . $indice;
+            $placeholdersB[] = ':usuario_b_' . $indice;
+            $parametros[':usuario_a_' . $indice] = $usuarioId;
+            $parametros[':usuario_b_' . $indice] = $usuarioId;
+        }
+
+        $sql = 'SELECT usuario_1_id, usuario_2_id
+                FROM parejas
+                WHERE usuario_1_id IN (' . implode(', ', $placeholdersA) . ')
+                   OR usuario_2_id IN (' . implode(', ', $placeholdersB) . ')';
+
+        $stmt = $this->db->prepare($sql);
+
+        foreach ($parametros as $nombre => $valor) {
+            $stmt->bindValue($nombre, $valor, PDO::PARAM_INT);
+        }
+
+        $stmt->execute();
+        $mapa = [];
+
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $fila) {
+            $usuario1 = (int) $fila['usuario_1_id'];
+            $usuario2 = (int) $fila['usuario_2_id'];
+            $mapa[$usuario1] = $usuario2;
+            $mapa[$usuario2] = $usuario1;
+        }
+
+        return $mapa;
+    }
+
+    /**
+     * Nombres de los usuarios indicados indexados por ID.
+     *
+     * @param array<int, int> $usuarios
+     * @return array<int, string>
+     */
+    private function getNombres(array $usuarios): array
+    {
+        if ($usuarios === []) {
+            return [];
+        }
+
+        $placeholders = [];
+        $parametros = [];
+
+        foreach (array_values($usuarios) as $indice => $usuarioId) {
+            $placeholders[] = ':usuario_' . $indice;
+            $parametros[':usuario_' . $indice] = $usuarioId;
+        }
+
+        $stmt = $this->db->prepare(
+            'SELECT id, nombre
+             FROM usuarios
+             WHERE id IN (' . implode(', ', $placeholders) . ')'
+        );
+
+        foreach ($parametros as $nombre => $valor) {
+            $stmt->bindValue($nombre, $valor, PDO::PARAM_INT);
+        }
+
+        $stmt->execute();
+        $nombres = [];
+
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $fila) {
+            $nombres[(int) $fila['id']] = (string) $fila['nombre'];
+        }
+
+        return $nombres;
     }
 }

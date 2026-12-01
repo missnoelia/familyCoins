@@ -125,6 +125,7 @@ try {
         'data' => [
             'id' => $eventoId,
             'usuario_id' => $destino,
+            'beneficiario_id' => $destino,
             'titular_id' => $titular,
             'registrado_por_id' => $usuarioId,
             'predefinido_id' => $predefinidoId,
