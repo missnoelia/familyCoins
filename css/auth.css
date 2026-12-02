@@ -1,0 +1,492 @@
+/* ==============================
+   FAMILYCOINS · AUTENTICACIÓN
+============================== */
+
+:root {
+    --auth-ink: #304638;
+    --auth-heading: #315b40;
+    --auth-muted: #7c8c82;
+    --auth-card: #ffffff;
+    --auth-card-border: #e7eee3;
+    --auth-field: #fbfdf9;
+    --auth-field-border: #dce6d9;
+    --auth-accent: #4f805b;
+    --auth-accent-hover: #3d6948;
+    --auth-accent-soft: #eaf3e5;
+    --auth-code-bg: #edf5e9;
+    --auth-code-border: #dcebd7;
+    --auth-error: #b54747;
+    --auth-success: #2f7a4d;
+    --auth-shadow: 0 18px 50px rgba(24, 49, 32, 0.16);
+}
+
+html {
+    color-scheme: light;
+}
+
+html[data-theme="dark"] {
+    color-scheme: dark;
+    --auth-ink: #e9f2ea;
+    --auth-heading: #d7efdd;
+    --auth-muted: #a8b8ac;
+    --auth-card: #1f2f27;
+    --auth-card-border: #3a4b40;
+    --auth-field: #26382e;
+    --auth-field-border: #405547;
+    --auth-accent: #75b99b;
+    --auth-accent-hover: #8fceb0;
+    --auth-accent-soft: #2b4034;
+    --auth-code-bg: #26382e;
+    --auth-code-border: #3a4b40;
+    --auth-error: #f0a39a;
+    --auth-success: #8fd8ab;
+    --auth-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    min-height: 100vh;
+    font-family: "Segoe UI", Arial, sans-serif;
+    color: var(--auth-ink);
+    background:
+        radial-gradient(circle at 15% 20%, #e3f0dc 0, transparent 35%),
+        radial-gradient(circle at 85% 80%, #dcecdf 0, transparent 35%),
+        #f5f8f1;
+    transition: background-color 0.4s ease, color 0.4s ease;
+}
+
+html[data-theme="dark"] body {
+    background:
+        radial-gradient(circle at 15% 20%, #24382d 0, transparent 38%),
+        radial-gradient(circle at 85% 80%, #1f3229 0, transparent 38%),
+        #101a15;
+}
+
+/* Fondo fotográfico para login y registro */
+
+body.auth-bg {
+    background-color: #dfe9db;
+    background-image:
+        linear-gradient(180deg, rgba(22, 42, 30, 0.28), rgba(18, 34, 25, 0.55)),
+        url("../img/358576ec30d63759f07074fd6c7522a3.jpg");
+    background-position: center;
+    background-size: cover;
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+}
+
+html[data-theme="dark"] body.auth-bg {
+    background-color: #0d1712;
+    background-image:
+        linear-gradient(180deg, rgba(6, 14, 10, 0.62), rgba(5, 12, 8, 0.82)),
+        url("../img/358576ec30d63759f07074fd6c7522a3.jpg");
+}
+
+/* Contenedor principal */
+
+.auth-container {
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 30px 16px;
+}
+
+/* Tarjeta */
+
+.auth-card {
+    width: 100%;
+    max-width: 450px;
+    background: var(--auth-card);
+    padding: 42px 38px;
+    border-radius: 24px;
+    box-shadow: var(--auth-shadow);
+    border: 1px solid var(--auth-card-border);
+    animation: aparecer 0.5s ease;
+    transition: background-color 0.4s ease, border-color 0.4s ease, color 0.4s ease;
+}
+
+body.auth-bg .auth-card {
+    background: rgba(255, 255, 255, 0.94);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+}
+
+html[data-theme="dark"] body.auth-bg .auth-card {
+    background: rgba(27, 43, 34, 0.93);
+    border-color: rgba(140, 175, 150, 0.28);
+}
+
+/* Logo */
+
+.auth-logo {
+    width: 68px;
+    height: 68px;
+    margin: 0 auto 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--auth-accent-soft);
+    border-radius: 50%;
+    font-size: 34px;
+}
+
+/* Títulos */
+
+.auth-card h1 {
+    text-align: center;
+    font-size: 27px;
+    margin-bottom: 10px;
+    color: var(--auth-heading);
+}
+
+.auth-card > p {
+    text-align: center;
+    color: var(--auth-muted);
+    font-size: 14px;
+    line-height: 1.5;
+    margin-bottom: 28px;
+}
+
+/* Formularios */
+
+#register-form,
+#login-form,
+#vincular-form {
+    display: flex;
+    flex-direction: column;
+}
+
+#register-form {
+    gap: 0;
+}
+
+#login-form {
+    gap: 10px;
+}
+
+#register-form label,
+#login-form label,
+#vincular-form label {
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 8px;
+    color: var(--auth-ink);
+}
+
+#login-form label {
+    font-size: 14px;
+    margin-top: 8px;
+}
+
+#register-form input,
+#login-form input,
+#vincular-form input {
+    width: 100%;
+    padding: 13px 15px;
+    border: 1px solid var(--auth-field-border);
+    border-radius: 11px;
+    background: var(--auth-field);
+    color: var(--auth-ink);
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+#login-form input {
+    padding: 14px 16px;
+    border-radius: 12px;
+    font-size: 15px;
+}
+
+#register-form input {
+    margin-bottom: 19px;
+}
+
+#register-form input:focus,
+#login-form input:focus,
+#vincular-form input:focus {
+    border-color: var(--auth-accent);
+    box-shadow: 0 0 0 3px rgba(121, 169, 130, 0.18);
+    background: var(--auth-card);
+}
+
+#register-form input::placeholder,
+#login-form input::placeholder,
+#vincular-form input::placeholder {
+    color: var(--auth-muted);
+    opacity: 0.85;
+}
+
+/* Botones */
+
+#register-button,
+#login-button,
+#vincular-button {
+    width: 100%;
+    padding: 14px;
+    border: none;
+    border-radius: 12px;
+    background: var(--auth-accent);
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s ease, transform 0.2s ease, opacity 0.2s ease;
+}
+
+#register-button,
+#login-button {
+    margin-top: 8px;
+}
+
+#login-button {
+    padding: 15px;
+    margin-top: 15px;
+    font-size: 16px;
+}
+
+#register-button:hover,
+#login-button:hover,
+#vincular-button:hover {
+    background: var(--auth-accent-hover);
+    transform: translateY(-1px);
+}
+
+html[data-theme="dark"] #register-button,
+html[data-theme="dark"] #login-button,
+html[data-theme="dark"] #vincular-button {
+    color: #10251a;
+}
+
+#register-button:disabled,
+#login-button:disabled,
+#vincular-button:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+    transform: none;
+}
+
+/* Mensajes */
+
+#register-message,
+#login-message,
+#vincular-message {
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--auth-error);
+    margin: 0 0 12px;
+    text-align: center;
+}
+
+#register-message.success-message,
+#login-message.success-message,
+#vincular-message.success-message,
+.success-message {
+    color: var(--auth-success);
+    font-weight: 600;
+}
+
+#register-message.error-message,
+#login-message.error-message,
+#vincular-message.error-message,
+.error-message {
+    color: var(--auth-error);
+}
+
+/* Enlace inferior */
+
+.auth-footer {
+    text-align: center;
+    font-size: 13px;
+    color: var(--auth-muted);
+    margin-top: 25px;
+}
+
+.auth-footer a {
+    color: var(--auth-accent);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.auth-footer a:hover {
+    text-decoration: underline;
+}
+
+/* Pantalla de vinculación */
+
+.my-code-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    background: var(--auth-code-bg);
+    border: 1px solid var(--auth-code-border);
+    border-radius: 14px;
+    padding: 20px;
+    margin-bottom: 25px;
+}
+
+.my-code-box span {
+    color: var(--auth-muted);
+    font-size: 13px;
+}
+
+.my-code-box strong {
+    color: var(--auth-heading);
+    font-size: 27px;
+    letter-spacing: 4px;
+}
+
+.copy-code {
+    border: 1px solid var(--auth-code-border);
+    background: var(--auth-card);
+    color: var(--auth-accent);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 7px 14px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.copy-code:hover {
+    border-color: var(--auth-accent);
+    background: var(--auth-accent-soft);
+}
+
+.session-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 6px 12px;
+    margin: -10px 0 20px !important;
+    font-size: 13px;
+    color: var(--auth-muted);
+    text-align: center;
+}
+
+.link-button {
+    border: none;
+    background: none;
+    padding: 0;
+    color: var(--auth-accent);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: underline;
+}
+
+.link-button:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+.link-help {
+    border: 1px dashed var(--auth-code-border);
+    border-radius: 14px;
+    background: var(--auth-code-bg);
+    padding: 16px 18px;
+    margin-bottom: 22px;
+    text-align: left;
+}
+
+.link-help strong {
+    display: block;
+    color: var(--auth-heading);
+    font-size: 13px;
+    margin-bottom: 6px;
+}
+
+.link-help p {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: var(--auth-muted);
+}
+
+#vincular-message {
+    margin-bottom: 14px;
+}
+
+/* Aviso para vincular la cuenta nueva con la sesión actual */
+
+#register-form label.link-toggle {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin: -2px 0 18px;
+    padding: 13px 15px;
+    border: 1px dashed var(--auth-code-border);
+    border-radius: 12px;
+    background: var(--auth-code-bg);
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1.45;
+    color: var(--auth-muted);
+    cursor: pointer;
+}
+
+#register-form label.link-toggle[hidden] {
+    display: none;
+}
+
+#register-form label.link-toggle strong {
+    color: var(--auth-heading);
+}
+
+#register-form input[type="checkbox"] {
+    width: 17px;
+    height: 17px;
+    min-width: 17px;
+    margin: 1px 0 0;
+    padding: 0;
+    accent-color: var(--auth-accent);
+    cursor: pointer;
+}
+
+#vincular-form input {
+    padding: 14px;
+    font-size: 18px;
+    text-align: center;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-bottom: 18px;
+}
+
+/* Animación */
+
+@keyframes aparecer {
+    from {
+        opacity: 0;
+        transform: translateY(12px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Adaptación móvil */
+
+@media (max-width: 480px) {
+    .auth-card {
+        padding: 32px 23px;
+    }
+
+    .auth-card h1 {
+        font-size: 23px;
+    }
+
+    /* Evita el efecto "fixed" con teclado abierto en móviles. */
+    body.auth-bg {
+        background-attachment: scroll;
+    }
+}

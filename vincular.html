@@ -1,0 +1,85 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#f6f7ef">
+    <title>Vincular pareja | FamilyCoins</title>
+
+    <script src="js/theme.js"></script>
+    <link rel="stylesheet" href="css/auth.css?v=20261201b">
+    <script src="js/vincular.js?v=20261201d" defer></script>
+</head>
+
+<body>
+
+    <main class="auth-container">
+
+        <section class="auth-card">
+
+            <div class="auth-logo">💚</div>
+
+            <h1>¡Unamos nuestros jardines!</h1>
+
+            <p>
+                Escribe el código de la <strong>otra cuenta</strong>
+                para compartir vuestro jardín.
+            </p>
+
+            <p class="session-line" id="session-line">
+                <span id="session-user">Comprobando sesión…</span>
+                <button type="button" id="switch-account" class="link-button">
+                    Cambiar de cuenta
+                </button>
+            </p>
+
+            <div class="my-code-box">
+                <span>Tu código personal (el de esta cuenta)</span>
+                <strong id="my-code">Cargando...</strong>
+                <button type="button" id="copy-code" class="copy-code" hidden>
+                    Copiar código
+                </button>
+            </div>
+
+            <div class="link-help">
+                <strong>¿Has creado tú las dos cuentas?</strong>
+                <p>
+                    Entra con una de ellas y escribe aquí el código de la otra.
+                    Si no lo tienes a mano, pulsa «Cambiar de cuenta», entra en
+                    la otra cuenta, copia su código y vuelve a entrar con la
+                    primera.
+                </p>
+            </div>
+
+            <form id="vincular-form">
+
+                <label for="codigo">Código de la otra cuenta</label>
+
+                <input
+                    type="text"
+                    id="codigo"
+                    name="codigo"
+                    placeholder="ABC1234"
+                    maxlength="7"
+                    pattern="[A-Za-z]{3}[0-9]{4}"
+                    autocomplete="off"
+                    autocapitalize="characters"
+                    spellcheck="false"
+                    required
+                >
+
+                <p id="vincular-message" role="alert" aria-live="polite"></p>
+
+                <button type="submit" id="vincular-button">
+                    Vincular cuentas
+                </button>
+
+            </form>
+
+        </section>
+
+    </main>
+
+</body>
+</html>

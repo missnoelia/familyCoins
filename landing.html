@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7ef">
+  <meta name="description" content="FamilyCoins: el jardín compartido donde apuntar vuestros planes, sumar coins y cuidar la racha en pareja.">
+  <title>FamilyCoins · Un jardín que crece con cada plan</title>
+
+  <script src="js/theme.js"></script>
+  <script>
+    document.documentElement.classList.add('js');
+    try {
+      if (localStorage.getItem('cookie-note') === '1') {
+        document.documentElement.classList.add('cookie-accepted');
+      }
+    } catch (error) {
+      /* Algunos navegadores bloquean el almacenamiento local. */
+    }
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="stylelanding.css">
+  <script src="landingscript.js" defer></script>
+</head>
+
+<body>
+  <a class="skip-link" href="#main">Saltar al contenido</a>
+
+  <header class="site-header" id="site-header">
+    <div class="nav-shell">
+      <a class="brand" href="#inicio">
+        <span class="brand-mark" aria-hidden="true">✿</span>
+        <span class="brand-text">family<span class="brand-accent">coins</span><small>GROW TOGETHER</small></span>
+      </a>
+
+      <nav class="site-nav" id="site-nav" aria-label="Navegación principal">
+        <a href="#como-funciona">Cómo funciona</a>
+        <a href="#funciones">Funciones</a>
+        <a href="#ejemplo">Ejemplo</a>
+        <a href="#preguntas">Preguntas</a>
+      </nav>
+
+      <div class="nav-actions">
+        <a class="nav-login" href="login.html">Entrar</a>
+        <a class="btn btn-primary btn-sm" href="register.html">Crear cuenta</a>
+        <button class="nav-toggle" id="nav-toggle" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="site-nav">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+
+    <!-- HERO -->
+    <section class="hero" id="inicio">
+      <div class="hero-shell">
+        <div class="hero-copy" data-reveal>
+          <p class="eyebrow">✦ EL MARCADOR COMPARTIDO DE VUESTROS PLANES</p>
+          <h1>Un jardín que crece <em>con cada plan.</em></h1>
+          <p class="hero-lead">
+            Apuntad lo que hacéis, sumad o restad FamilyCoins y cuidad vuestra racha compartida.
+            Un marcador vivo para no perderos ningún momento. Los coins son puntos, no dinero real.
+          </p>
+
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="register.html">Crear cuenta gratis <span aria-hidden="true">→</span></a>
+            <a class="btn btn-ghost" href="login.html">Ya tengo cuenta</a>
+          </div>
+
+          <ul class="hero-badges" aria-label="Ventajas de FamilyCoins">
+            <li>🔥 Racha compartida</li>
+            <li>🪙 100 % gratis</li>
+            <li>🌱 Sin dinero real</li>
+          </ul>
+        </div>
+
+        <div class="hero-visual" data-reveal data-delay="140">
+          <span class="float-note note-one">🔥 <b data-count="12">12</b> días de racha</span>
+          <span class="float-note note-two">🪙 <b data-count="730">730</b> FamilyCoins</span>
+
+          <div class="mock-window">
+            <div class="mock-bar">
+              <span></span><span></span><span></span>
+              <b>vuestro jardín · hoy</b>
+            </div>
+
+            <div class="mock-scene" id="mock-scene">
+              <div class="mock-sun" aria-hidden="true"></div>
+              <div class="mock-cloud cloud-a" aria-hidden="true"></div>
+              <div class="mock-cloud cloud-b" aria-hidden="true"></div>
+              <span class="mock-flower" aria-hidden="true">✿</span>
+              <span class="mock-butterfly" aria-hidden="true">🦋</span>
+
+              <article class="mock-plant coral-plant">
+                <span class="mock-label">TU ESPACIO</span>
+                <span class="mock-emoji" aria-hidden="true">🌷</span>
+                <b class="mock-name">Laura</b>
+                <span class="mock-streak">🔥 12 días</span>
+                <span class="mock-level">Nivel 3</span>
+              </article>
+
+              <div class="mock-center">
+                <span class="mock-heart" aria-hidden="true">♡</span>
+                <small>JUNTOS</small>
+              </div>
+
+              <article class="mock-plant green-plant">
+                <span class="mock-label">TU PAREJA</span>
+                <span class="mock-emoji" aria-hidden="true">🪴</span>
+                <b class="mock-name">Pablo</b>
+                <span class="mock-streak">🔥 12 días</span>
+                <span class="mock-level">Nivel 2</span>
+              </article>
+            </div>
+
+            <div class="mock-wallet">
+              <span>🪙 <b>730</b> coins entre los dos</span>
+              <span class="mock-care">＋ Cuidar hoy</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hero-hint" aria-hidden="true">Desliza para ver cómo funciona <span>↓</span></div>
+    </section>
+
+    <!-- CÓMO FUNCIONA -->
+    <section class="section steps-section" id="como-funciona">
+      <div class="section-shell">
+        <div class="section-head" data-reveal>
+          <p class="eyebrow">CÓMO FUNCIONA</p>
+          <h2>Cómo cuidar vuestros planes</h2>
+          <p class="section-sub">Sin hojas de cálculo ni notas sueltas: tres pasos y vuestro jardín está al día.</p>
+        </div>
+
+        <div class="steps-grid">
+          <article class="step-card" data-reveal>
+            <span class="step-num">1</span>
+            <span class="step-icon" aria-hidden="true">✿</span>
+            <h3>Crea tu cuenta</h3>
+            <p>Al registrarte recibes un código personal de 3 letras y 4 números. Es la llave de vuestro jardín.</p>
+            <div class="code-box" aria-label="Ejemplo de código: FLC 4821">FLC<span>4821</span></div>
+          </article>
+
+          <article class="step-card" data-reveal data-delay="90">
+            <span class="step-num">2</span>
+            <span class="step-icon" aria-hidden="true">♡</span>
+            <h3>Vincula a tu pareja</h3>
+            <p>Uno de los dos escribe el código del otro. Desde ese momento compartís jardín, saldo, historial y racha.</p>
+            <div class="step-mini">Dos cuentas · un marcador</div>
+          </article>
+
+          <article class="step-card" data-reveal data-delay="180">
+            <span class="step-num">3</span>
+            <span class="step-icon" aria-hidden="true">🌱</span>
+            <h3>Apuntad y cuidad</h3>
+            <p>Elegid un plan o cread uno nuevo, indicad de quién es y registrad el cuidado diario. Si entráis los dos, la racha suma.</p>
+            <div class="step-mini">Planes, coins y constancia</div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- FUNCIONES -->
+    <section class="section features-section" id="funciones">
+      <div class="section-shell">
+        <div class="section-head" data-reveal>
+          <p class="eyebrow">QUÉ PODEIS HACER</p>
+          <h2>Todo para llevar vuestro jardín al día</h2>
+          <p class="section-sub">Pequeños hábitos, un marcador compartido y muchos motivos para celebrar.</p>
+        </div>
+
+        <div class="feature-grid">
+          <article class="feature-card" data-reveal>
+            <span class="feature-icon" aria-hidden="true">🔥</span>
+            <h3>Racha compartida</h3>
+            <p>El día cuenta cuando entráis los dos. Mantened viva la constancia día a día.</p>
+          </article>
+          <article class="feature-card" data-reveal data-delay="60">
+            <span class="feature-icon" aria-hidden="true">🌷</span>
+            <h3>Plantas que crecen</h3>
+            <p>Cada uno elige su planta: crece con la racha y pierde fuerza si la rompéis.</p>
+          </article>
+          <article class="feature-card" data-reveal data-delay="120">
+            <span class="feature-icon" aria-hidden="true">➖</span>
+            <h3>Planes que restan</h3>
+            <p>Una cena, un festival o una escapada bajan los coins de quien lo apunta.</p>
+          </article>
+          <article class="feature-card" data-reveal>
+            <span class="feature-icon" aria-hidden="true">➕</span>
+            <h3>Planes que suman</h3>
+            <p>Un cumpleaños o un detalle especial suma coins al marcador de tu pareja.</p>
+          </article>
+          <article class="feature-card" data-reveal data-delay="60">
+            <span class="feature-icon" aria-hidden="true">🪙</span>
+            <h3>Saldo de los dos</h3>
+            <p>Saldos individuales y conjunto siempre al día, con recargas y ajustes.</p>
+          </article>
+          <article class="feature-card" data-reveal data-delay="120">
+            <span class="feature-icon" aria-hidden="true">📊</span>
+            <h3>Estadísticas claras</h3>
+            <p>Comparad vuestros puntos por mes, trimestre o año y ved cómo evolucionáis.</p>
+          </article>
+        </div>
+
+        <ul class="feature-strip" data-reveal aria-label="Funciones adicionales">
+          <li>🗂️ Planes predefinidos</li>
+          <li>↩️ Eventos anulables</li>
+          <li>🛍️ Tienda de pareja</li>
+          <li>💐 Bonos de fecha especial</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- EJEMPLO -->
+    <section class="section example-section" id="ejemplo">
+      <div class="section-shell">
+        <div class="section-head" data-reveal>
+          <p class="eyebrow">ASÍ SE VE</p>
+          <h2>Vuestro marcador, de un vistazo</h2>
+          <p class="section-sub">Historial, racha y evolución en el mismo sitio.</p>
+        </div>
+
+        <div class="example-grid">
+          <article class="demo-panel table-panel" data-reveal>
+            <div class="demo-head">
+              <div>
+                <p class="eyebrow">VUESTROS MOVIMIENTOS</p>
+                <h3>Actividad reciente</h3>
+              </div>
+              <span class="demo-chip">Filtros por persona y fecha</span>
+            </div>
+
+            <div class="table-scroll" role="region" aria-label="Tabla de ejemplo de movimientos" tabindex="0">
+              <table class="demo-table">
+                <caption class="sr-only">Ejemplo de movimientos compartidos</caption>
+                <thead>
+                  <tr><th scope="col">Fecha</th><th scope="col">Plan</th><th scope="col">Quién</th><th scope="col">Efecto</th><th scope="col">Coins</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td>24 oct</td><td>Festival de música</td><td>Laura</td><td><span class="tag tag-minus">Resta</span></td><td class="minus">−80</td></tr>
+                  <tr><td>19 oct</td><td>Cumple de su madre</td><td>Pablo</td><td><span class="tag tag-plus">Suma a Laura</span></td><td class="plus">+40</td></tr>
+                  <tr><td>12 oct</td><td>Partido en el estadio</td><td>Pablo</td><td><span class="tag tag-minus">Resta</span></td><td class="minus">−60</td></tr>
+                  <tr><td>05 oct</td><td>Cena fuera</td><td>Laura</td><td><span class="tag tag-minus">Resta</span></td><td class="minus">−25</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="demo-foot">Los coins son puntos internos: nunca se pagan ni se convierten en dinero.</p>
+          </article>
+
+          <article class="demo-panel demo-streak" data-reveal data-delay="100">
+            <div class="demo-head">
+              <div>
+                <p class="eyebrow">VUESTRA CONSTANCIA</p>
+                <h3>Racha compartida</h3>
+              </div>
+              <span class="streak-big">🔥 <b data-count="12">12</b> días</span>
+            </div>
+
+            <div class="week-days" aria-label="Semana de cuidado compartido">
+              <span class="day done">L</span><span class="day done">M</span><span class="day done">X</span>
+              <span class="day done">J</span><span class="day done">V</span><span class="day done">S</span>
+              <span class="day today">D</span>
+            </div>
+            <p class="streak-copy">Hoy falta registrar el cuidado. Cuando entráis los dos, el día cuenta.</p>
+
+            <div class="bars-title">Vuestros coins por mes</div>
+            <div class="bars" aria-hidden="true">
+              <span class="bar" style="--h: 38%; --delay: 0ms"></span>
+              <span class="bar" style="--h: 56%; --delay: 70ms"></span>
+              <span class="bar" style="--h: 44%; --delay: 140ms"></span>
+              <span class="bar" style="--h: 72%; --delay: 210ms"></span>
+              <span class="bar" style="--h: 61%; --delay: 280ms"></span>
+              <span class="bar" style="--h: 88%; --delay: 350ms"></span>
+            </div>
+            <div class="bars-labels"><span>may</span><span>jun</span><span>jul</span><span>ago</span><span>sep</span><span>oct</span></div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- PREGUNTAS -->
+    <section class="section faq-section" id="preguntas">
+      <div class="section-shell section-shell--narrow">
+        <div class="section-head" data-reveal>
+          <p class="eyebrow">PREGUNTAS FRECUENTES</p>
+          <h2>Lo que nos preguntan</h2>
+          <p class="section-sub">Las dudas de siempre, respondidas sin vueltas.</p>
+        </div>
+
+        <div class="faq-list" data-reveal>
+          <details class="faq-item">
+            <summary>¿Los FamilyCoins son dinero real?</summary>
+            <p>No. Son una moneda interna para llevar la cuenta de vuestros planes. No hay pagos, cuentas bancarias ni conversiones.</p>
+          </details>
+          <details class="faq-item">
+            <summary>¿Cómo cuenta la racha compartida?</summary>
+            <p>El día suma cuando entráis los dos y cuidáis el jardín. Si falta uno de los dos, la racha no avanza.</p>
+          </details>
+          <details class="faq-item">
+            <summary>¿Qué pasa si rompemos la racha?</summary>
+            <p>Vuestra planta pierde fuerza y hay que volver a cuidarla. Podéis seguir apuntando planes y empezar una nueva racha cuando queráis.</p>
+          </details>
+          <details class="faq-item">
+            <summary>¿Dónde veo mi código de vinculación?</summary>
+            <p>Aparece al crear tu cuenta y lo puedes consultar desde tu perfil. Son 3 letras y 4 números: con él tu pareja se vincula a ti.</p>
+          </details>
+          <details class="faq-item">
+            <summary>¿Podemos crear nuestros propios planes?</summary>
+            <p>Sí. Guardad vuestros planes habituales con sus coins y añadidlos al historial en un toque, sin escribirlos cada vez.</p>
+          </details>
+          <details class="faq-item">
+            <summary>¿Hay que empezar con coins?</summary>
+            <p>No. Empezáis con el saldo a cero y lo movéis con vuestros planes, recargas y ajustes del marcador.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- CTA FINAL -->
+    <section class="final-section">
+      <div class="section-shell">
+        <div class="final-card" data-reveal>
+          <span class="final-spark" aria-hidden="true">✿</span>
+          <p class="eyebrow">VUESTRO JARDÍN OS ESPERA</p>
+          <h2>Empezad a cuidar vuestros planes</h2>
+          <p>Crea tu cuenta, vincula a tu pareja y apuntad vuestro primer plan. La racha hace el resto.</p>
+          <div class="hero-actions final-actions">
+            <a class="btn btn-gold" href="register.html">Crear cuenta gratis <span aria-hidden="true">→</span></a>
+            <a class="btn btn-outline-light" href="login.html">Iniciar sesión</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="section-shell footer-shell">
+      <a class="brand footer-brand" href="#inicio">
+        <span class="brand-mark" aria-hidden="true">✿</span>
+        <span class="brand-text">family<span class="brand-accent">coins</span></span>
+      </a>
+      <p>Creciendo juntos, un plan a la vez.</p>
+      <nav class="footer-links" aria-label="Enlaces del pie de página">
+        <a href="#como-funciona">Cómo funciona</a>
+        <a href="#funciones">Funciones</a>
+        <a href="#preguntas">Preguntas</a>
+        <a href="cookies.html">Cookies</a>
+        <a href="login.html">Entrar</a>
+      </nav>
+      <small>© <span id="year">2026</span> FamilyCoins · Proyecto DAW</small>
+    </div>
+  </footer>
+
+  <aside class="cookie-note" id="cookie-note" aria-label="Aviso de cookies">
+    <p>
+      <strong>Solo usamos cookies técnicas</strong> para mantener tu sesión. Sin analítica ni publicidad.
+      <a href="cookies.html">Más información sobre las cookies</a>
+    </p>
+    <button class="btn btn-primary btn-sm" id="cookie-accept" type="button">Entendido</button>
+  </aside>
+</body>
+</html>

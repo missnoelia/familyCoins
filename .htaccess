@@ -1,0 +1,10 @@
+# FamilyCoins · la raíz del proyecto muestra la landing.
+# XAMPP sirve index.php antes que index.html; aquí se prioriza la landing.
+DirectoryIndex landing.html
+
+# Evita que el navegador use versiones antiguas de la interfaz tras un cambio.
+<IfModule mod_headers.c>
+    <FilesMatch "\.(html|css|js)$">
+        Header set Cache-Control "no-cache, must-revalidate"
+    </FilesMatch>
+</IfModule>
